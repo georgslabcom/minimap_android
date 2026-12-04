@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 colour roles (light), from the app's blue as seed colour -->
+<resources>
+    <color name="primary">#FF285CC4</color>
+    <color name="on_primary">#FFFFFFFF</color>
+    <color name="primary_container">#FFD9E2FF</color>
+    <color name="on_primary_container">#FF001945</color>
+    <color name="secondary_container">#FFDCE2F9</color>
+    <color name="on_secondary_container">#FF151B2C</color>
+    <color name="surface">#FFFAF9FD</color>
+    <color name="surface_container_high">#FFE8E7EF</color>
+    <color name="on_surface">#FF1A1B21</color>
+    <color name="on_surface_variant">#FF44474F</color>
+    <color name="error">#FFBA1A1A</color>
+    <color name="on_error">#FFFFFFFF</color>
+    <color name="icon_background">#FF285CC4</color>
+</resources>

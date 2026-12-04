@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every text of the Kotlin side that a user reads, in English. The code has no words of its
+  own: it names a text by R.string.* (see the rule in CLAUDE.md). Not here: what the app core
+  shows and says (app/src/main/cpp/app_texts.h), the statistics lines (figures for the
+  developer), and signs that are no language (arrows, " · " between parts).
+
+  %1$s, %2$d ... are the places of what the code puts in; another language may use them in
+  another order. Numbers are written as in English (the code formats with Locale.US).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">minimap</string>
+
+    <!-- the screen -->
+    <string name="hint_from">From: position, type/tap</string>
+    <string name="hint_to">To: type/tap</string>
+    <string name="clear">Clear start and goal</string>
+    <string name="clear_x" translatable="false">✕</string>
+    <string name="follow">Follow</string>
+    <string name="menu">Menu</string>
+    <string name="compass">North up or direction of travel up</string>
+    <string name="cancel_reroute">Cancel new route</string>
+    <!-- seconds until the new route is searched -->
+    <string name="cancel_reroute_in">Cancel new route · %1$d s</string>
+    <string name="reroute_cancelled">No new route: staying on this one</string>
+
+    <!-- the line under the map: the drive, or the GPS -->
+    <string name="nav_arrived">Arrived</string>
+    <string name="nav_left">%1$.1f km · %2$.0f min left</string>
+    <!-- %3$s: the road the vehicle is on -->
+    <string name="nav_left_on">%1$.1f km · %2$.0f min left · on %3$s</string>
+    <string name="nav_left_route">Left the route (%1$.0f m)</string>
+    <string name="nav_not_on_route">Not on the route yet (%1$.0f m away)</string>
+    <string name="gps_no_permission">GPS: no permission for the location</string>
+    <string name="gps_waiting">GPS: waiting for a fix…</string>
+    <!-- %1$s: the road of the position -->
+    <string name="gps_on_road">GPS: %1$s</string>
+    <string name="gps_no_road">GPS: no road near the position</string>
+    <string name="road_unnamed">road without a name</string>
+
+    <!-- start and goal -->
+    <!-- typed into the start field, these mean the GPS position (upper or lower case) -->
+    <string name="start_word_gps">gps</string>
+    <string name="start_word_my_location">my location</string>
+    <string name="not_found">Not found: %1$s</string>
+    <string name="dist_m">%1$.0f m</string>
+    <string name="dist_km_tenths">%1$.1f km</string>
+    <string name="dist_km">%1$.0f km</string>
+    <string name="searching">Searching…</string>
+    <string name="waiting_for_fix">Waiting for a GPS fix…</string>
+    <string name="route_uses_restricted">The route uses roads without through traffic</string>
+    <!-- %1$s: the reason, from the app core -->
+    <string name="no_route">No route: %1$s</string>
+    <string name="route_changed_for_traffic">Route changed for traffic on the way</string>
+
+    <!-- start of the app -->
+    <string name="no_cache">Not enough memory for the map cache: the map is slow and routes cannot be searched</string>
+    <string name="no_map_yet">No map yet: Menu → Advanced → Maps → Import a .mmap file</string>
+
+    <!-- location -->
+    <string name="location_off">Location is switched off in the system settings</string>
+    <string name="location_no_permission">No permission for the location</string>
+    <string name="location_no_gps">This device has no GPS</string>
+    <string name="location_needed">Navigation needs the location permission (Settings → Apps → minimap → Permissions)</string>
+
+    <!-- voice -->
+    <string name="tts_not_started">Text to speech could not be started (error %1$d)</string>
+    <string name="tts_no_voice">Text to speech has no English voice installed</string>
+    <!-- %1$s: one of the reasons below -->
+    <string name="voice_failed">Voice: %1$s</string>
+    <string name="voice_err_synthesis">synthesis failed</string>
+    <string name="voice_err_service">engine error</string>
+    <string name="voice_err_output">audio output failed</string>
+    <string name="voice_err_network">the engine needs the network</string>
+    <string name="voice_err_not_installed">voice data not installed yet</string>
+    <string name="voice_err_request">invalid request</string>
+    <string name="voice_err_code">error %1$d</string>
+
+    <!-- the menu: a switch is named after what is on with it; the other lines open a page -->
+    <string name="menu_voice">Voice</string>
+    <string name="menu_favorites">Favorites</string>
+    <string name="menu_advanced">Advanced</string>
+    <string name="menu_maps">Maps</string>
+    <string name="menu_traffic">Traffic</string>
+    <string name="menu_jam_areas">Smaller roads around jams</string>
+    <!-- %1$s: the language chosen (language_*) -->
+    <string name="menu_map_language">Language of road names (%1$s)</string>
+    <string name="menu_restricted">Use roads without through traffic</string>
+    <!-- %1$s: the loudness chosen (voice_boost_none, voice_boost_db) -->
+    <string name="menu_voice_boost">Voice loudness (%1$s)</string>
+    <string name="menu_cache">Cache size (%1$d KiB)</string>
+    <string name="menu_night">Night mode follows the system</string>
+    <string name="menu_stats">Statistics</string>
+    <string name="menu_about">About</string>
+    <string name="jam_areas_on">Detours round jams may use smaller roads (from the next route; needs more memory)</string>
+    <string name="jam_areas_off">Smaller roads only round closed roads (from the next route)</string>
+    <string name="restricted_on">Roads without through traffic: used like any other (from the next route)</string>
+    <string name="restricted_off">Roads without through traffic: only near start and goal (from the next route)</string>
+    <!-- %1$s: the version of the app, %2$s: the version of the driver -->
+    <string name="about_text">App version %1$s\nDriver version %2$s\n\nMap data © OpenStreetMap contributors, ODbL.</string>
+
+    <!-- the language the names and numbers of roads are spoken in; the instructions stay English -->
+    <string name="map_language_page">Language of road names</string>
+    <string name="map_language_title">Road names and numbers are spoken in</string>
+    <string name="language_auto">as the map\'s country</string>
+    <string name="language_auto_note">A map file says which country it lies in (Maps shows it after the map\'s name). Its road names are then spoken in German for Germany, Austria and Liechtenstein, in English for every other country and for a map that does not say.</string>
+    <string name="language_en">English</string>
+    <string name="language_de">German</string>
+    <!-- %1$s: a language (language_*) -->
+    <string name="voice_no_map_language">Text to speech has no %1$s voice installed: road names are spoken in English</string>
+
+    <!-- favorites: goals saved under a name -->
+    <string name="favorites_none">No favorites yet.</string>
+    <string name="favorites_add">Add current destination</string>
+    <string name="favorites_no_goal">No destination yet: set a goal first, then add it here</string>
+    <string name="favorite_name_hint">Name, for example Home</string>
+    <string name="favorite_name_missing">Type a name first</string>
+    <string name="favorite_save">Save</string>
+    <!-- %1$s: the name of the favorite -->
+    <string name="favorite_replace_title">Replace %1$s?</string>
+    <string name="favorite_replace">Replace</string>
+    <string name="favorite_route">Route</string>
+    <string name="favorite_delete">Delete</string>
+    <!-- %1$s: what was typed after the dot -->
+    <string name="favorite_not_found">No favorite begins with %1$s</string>
+
+    <!-- cache size -->
+    <!-- the voice made louder than the text-to-speech engine delivers it -->
+    <string name="voice_boost_page">Voice loudness</string>
+    <string name="voice_boost_none">normal</string>
+    <!-- %1$d: decibels -->
+    <string name="voice_boost_db">+%1$d dB</string>
+    <string name="voice_boost_note">Makes the announcements louder than the text-to-speech engine delivers them; the loudest parts are held back so that they do not crackle. Leave the engine\'s own volume setting at normal. It applies from the next announcement on.</string>
+    <string name="voice_no_boost">This phone cannot make the voice louder: it stays at normal</string>
+
+    <string name="cache_page">Cache size</string>
+    <string name="cache_title">Tile cache (also holds route search and route)</string>
+    <string name="cache_kib">%1$d KiB</string>
+    <string name="cache_changed">Cache changed: the route was dropped. Press Enter in the goal field</string>
+
+    <!-- maps: the list, a map with its line to delete it, import ("…": the system's file chooser opens) -->
+    <string name="maps_title">Maps (%1$d)</string>
+    <string name="maps_none">No maps yet. Import .mmap files made by the minimap encoder.</string>
+    <string name="map_size_mb">%1$.1f MB</string>
+    <string name="maps_import">Import…</string>
+    <string name="map_delete">Delete</string>
+    <string name="map_deleted">%1$s deleted</string>
+    <string name="import_not_mmap">Not a .mmap file: %1$s</string>
+    <string name="import_replace_title">Replace existing maps?</string>
+    <string name="import_replace">Replace</string>
+    <string name="import_running">Importing…</string>
+    <string name="import_title">Import</string>
+    <!-- the report of an import, a line per file: %1$s the file, %2$s the reason -->
+    <string name="import_imported">%1$s: imported</string>
+    <string name="import_replaced">%1$s: replaced</string>
+    <string name="import_not_imported">%1$s: not imported (%2$s)</string>
+    <string name="import_not_stored">%1$s: could not be stored</string>
+    <string name="import_cannot_open">cannot open the file</string>
+    <string name="import_error">error</string>
+
+    <!-- traffic: the settings -->
+    <string name="traffic_show">Show traffic along the route</string>
+    <!-- %1$s: the name of the service -->
+    <string name="traffic_key_hint">%1$s API key</string>
+    <string name="traffic_every">Update while driving every</string>
+    <string name="traffic_minutes">%1$d min</string>
+    <!-- %1$d: the most requests a day, %2$d: those of today -->
+    <string name="traffic_asked">Asked for: the next 100 km of the route, in as few requests as possible, at most %1$d a day. Requests today: %2$d.</string>
+
+    <!-- traffic: notices. %1$s the name of the service, %2$s what it said about it (may be empty) -->
+    <string name="traffic_need_key">Traffic: enter a %1$s API key in Menu → Advanced → Traffic</string>
+    <!-- the limit is 100: never one request -->
+    <string name="traffic_daily_limit" tools:ignore="PluralsCandidate">Traffic: the daily limit of %1$d requests is reached</string>
+    <string name="traffic_internal_error">Traffic: internal error (%1$s)</string>
+    <string name="traffic_err_key">Traffic: %1$s refused the API key%2$s</string>
+    <string name="traffic_err_limit">Traffic: %1$s: too many requests%2$s</string>
+    <string name="traffic_err_request">Traffic: %1$s did not accept the request%2$s</string>
+    <string name="traffic_err_http">Traffic: %1$s: HTTP %2$s</string>
+    <string name="traffic_err_unreachable">Traffic: %1$s not reachable (%2$s)</string>
+    <string name="traffic_err_answer">Traffic: %1$s: answer not understood</string>
+</resources>

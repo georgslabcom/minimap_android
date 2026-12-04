@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a line of a page of the menu that is on or off (MenuCard.kt) -->
+<Switch xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/MenuRow" />

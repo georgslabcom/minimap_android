@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- written by tools/icon.py: change it there -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M40,98 C40,70 68,72 68,47" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="15.0" android:strokeLineCap="round" />
+    <path android:pathData="M40.00,98.00 L40.02,96.75 L40.08,95.50 L40.18,94.26 L40.32,93.01M41.40,88.14 L41.80,86.95 L42.26,85.79 L42.77,84.65 L43.33,83.53M46.06,79.35 L46.84,78.38 L47.66,77.43 L48.51,76.51 L49.38,75.62M53.04,72.22 L53.98,71.39 L54.92,70.57 L55.86,69.74 L56.80,68.91M60.41,65.46 L61.26,64.54 L62.08,63.60 L62.86,62.62 L63.60,61.61M66.04,57.26 L66.50,56.10 L66.89,54.91 L67.23,53.71 L67.50,52.49" android:strokeColor="#FF285CC4" android:strokeWidth="2.4" />
+    <path android:pathData="M68,50c-5.5,-7 -8.5,-11 -8.5,-15.5a8.5,8.5 0 0 1 17,0c0,4.5 -3,8.5 -8.5,15.5z" android:fillColor="#FFFF5A5F" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.5" android:strokeLineJoin="round" />
+    <path android:pathData="M65,34.5a3,3 0 1 0 6,0a3,3 0 1 0 -6,0z" android:fillColor="#FFFFFFFF" />
+</vector>

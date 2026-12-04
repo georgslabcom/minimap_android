@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The map, with two cards and the round buttons floating over it. The menu is a third
+     card, over everything while it is open. Where they lie, upright and sideways, and how
+     they keep away from the system bars: ScreenLayout.kt, which sets the widths, paddings
+     and margins that are not given here. -->
+<minimap.android.ScreenLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <minimap.android.MapView
+        android:id="@+id/map"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- start and goal: typed, or a point tapped on the map while the field has the focus;
+         the round button clears both -->
+    <LinearLayout
+        android:id="@+id/top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="vertical">
+
+        <LinearLayout
+            style="@style/Card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <EditText
+                    android:id="@+id/from"
+                    style="@style/Field"
+                    android:hint="@string/hint_from"
+                    android:imeOptions="actionNext" />
+
+                <EditText
+                    android:id="@+id/to"
+                    style="@style/Field"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/hint_to"
+                    android:imeOptions="actionGo" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/clear"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="12dp"
+                android:background="@drawable/clear_button"
+                android:contentDescription="@string/clear"
+                android:gravity="center"
+                android:text="@string/clear_x"
+                android:textColor="@color/on_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- the round buttons at the right edge: north up / heading up, follow the position,
+         menu. Each has its distance below it; where the column begins is its padding
+         (ScreenLayout) -->
+    <LinearLayout
+        android:id="@+id/buttons"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:orientation="vertical">
+
+        <ImageButton
+            android:id="@+id/compass"
+            style="@style/RoundBtn"
+            android:layout_gravity="end"
+            android:layout_marginBottom="12dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@string/compass"
+            android:src="@drawable/ic_compass" />
+
+        <ImageButton
+            android:id="@+id/follow"
+            style="@style/RoundBtn"
+            android:layout_gravity="end"
+            android:layout_marginBottom="12dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@string/follow"
+            android:src="@drawable/ic_follow"
+            android:tint="@color/icon_tint" />
+
+        <ImageButton
+            android:id="@+id/menu"
+            style="@style/RoundBtn"
+            android:layout_gravity="end"
+            android:layout_marginBottom="12dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@string/menu"
+            android:src="@drawable/ic_menu"
+            android:tint="@color/icon_tint" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/bottomPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
+
+        <!-- the statistics, like the bar of the emulator -->
+        <TextView
+            android:id="@+id/stats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:background="#E0282C34"
+            android:fontFamily="monospace"
+            android:padding="6dp"
+            android:textColor="#EBEBEB"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <!-- a new route is about to be searched for traffic ahead: this cancels it. As high as
+             an address field, as wide as the panel below -->
+        <TextView
+            android:id="@+id/cancelReroute"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/cancel_button"
+            android:elevation="3dp"
+            android:gravity="center"
+            android:text="@string/cancel_reroute"
+            android:textColor="@color/on_error"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <LinearLayout style="@style/Card">
+
+            <!-- the next manoeuvre: arrow, distance, instruction -->
+            <LinearLayout
+                android:id="@+id/banner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/banner"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/arrow"
+                    android:layout_width="72dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/on_primary_container"
+                    android:textSize="48sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/manDist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/on_primary_container"
+                        android:textSize="30sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/manText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/on_primary_container"
+                        android:textSize="20sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/nav"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="4dp"
+                android:textColor="@color/on_surface"
+                android:textSize="17sp"
+                android:visibility="gone" />
+
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- the menu: a card under the address card, over the round buttons; sideways on the
+         half the cards leave free (ScreenLayout). MenuCard.kt fills it with one page at a
+         time and shows it; the layer around it takes the tap that closes it. A long page on
+         a low screen scrolls. -->
+    <FrameLayout
+        android:id="@+id/menuLayer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <ScrollView
+            android:id="@+id/menuCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:background="@drawable/card"
+            android:clickable="true"
+            android:elevation="6dp"
+            tools:ignore="UselessParent">
+
+            <LinearLayout
+                android:id="@+id/menuRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingVertical="8dp" />
+        </ScrollView>
+    </FrameLayout>
+</minimap.android.ScreenLayout>

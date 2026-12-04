@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a line of a page of the menu: its title, or one that does something, opens a page or is a choice (MenuCard.kt) -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/MenuRow" />

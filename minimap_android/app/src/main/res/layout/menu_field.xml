@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a text to type on a page of the menu, shaped like the address fields (MenuCard.kt sets its hint) -->
+<EditText xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Field"
+    android:layout_marginHorizontal="12dp"
+    android:layout_marginVertical="4dp"
+    android:imeOptions="actionDone"
+    android:importantForAutofill="no"
+    tools:ignore="LabelFor" />

@@ -1,0 +1,11 @@
+# build output
+.gradle/
+.kotlin/
+.cxx/
+build/
+*.apk
+
+# settings of one computer
+local.properties
+.idea/
+*.iml

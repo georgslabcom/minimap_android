@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 colour roles (dark), from the same seed colour as values/colors.xml -->
+<resources>
+    <color name="primary">#FFB0C6FF</color>
+    <color name="on_primary">#FF002D6E</color>
+    <color name="primary_container">#FF0E4399</color>
+    <color name="on_primary_container">#FFD9E2FF</color>
+    <color name="secondary_container">#FF3F4759</color>
+    <color name="on_secondary_container">#FFDCE2F9</color>
+    <color name="surface">#FF121318</color>
+    <color name="surface_container_high">#FF292A2F</color>
+    <color name="on_surface">#FFE3E2E9</color>
+    <color name="on_surface_variant">#FFC4C6D0</color>
+    <color name="error">#FFD63C3C</color>
+    <color name="on_error">#FFFFFFFF</color>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- round button over the map: surface colour, filled in the primary colour when selected (on) -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33000000">
+    <item>
+        <selector>
+            <item android:state_selected="true">
+                <shape android:shape="oval"><solid android:color="@color/primary" /></shape>
+            </item>
+            <item>
+                <shape android:shape="oval"><solid android:color="@color/surface" /></shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

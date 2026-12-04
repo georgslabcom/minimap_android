@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- compass needle, north half red; the button turns with the map so that it points north -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,2.5L16.5,12H7.5Z" android:fillColor="#FFE5484D" />
+    <path android:pathData="M12,21.5L16.5,12H7.5Z" android:fillColor="@color/icon_tint" />
+</vector>

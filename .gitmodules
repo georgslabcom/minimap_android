@@ -1,0 +1,3 @@
+[submodule "minimap"]
+	path = minimap
+	url = https://github.com/georgslabcom/minimap.git
