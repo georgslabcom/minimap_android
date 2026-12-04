@@ -1,3 +1,5 @@
+![banner](https://github.com/georgslabcom/minimap_android/blob/main/images/banner.png?raw=true)
+
 # minimap for Android
 
 An offline navigation application for Android, built on the minimap C driver. The driver
