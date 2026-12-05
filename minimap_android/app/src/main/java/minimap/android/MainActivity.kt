@@ -1,9 +1,11 @@
 package minimap.android
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +18,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.ListPopupWindow
 import android.widget.TextView
 import android.widget.Toast
@@ -28,6 +32,9 @@ import kotlin.math.ceil
  * the state of the app core (applyState) and starts what the user asks for. The rest of the
  * Kotlin side has its own files:
  *   Settings       what is remembered between runs
+ *   Navigation     the drive, shown or not: GPS fixes to the core, the voice, the service of a route
+ *   NavService     the service that keeps a route going with the screen off, and its notification
+ *   NavText        the arrow and the line of the drive, for the screen and the notification
  *   Gps            the receiver and its permission
  *   Speech         the announcements, spoken
  *   Menu           the menu (AppMenu): its pages and what their lines do; MenuCard: the card they are
@@ -37,7 +44,7 @@ import kotlin.math.ceil
  *   ScreenLayout   where the cards, the buttons and the menu lie, upright and sideways
  * Every text is in res/values/strings.xml.
  */
-class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, TrafficFeed.Listener {
+class MainActivity : Activity(), Screen, MapView.Listener, Navigation.Listener, TrafficFeed.Listener {
     private lateinit var root: View
     private lateinit var map: MapView
     private lateinit var fromField: EditText
@@ -47,15 +54,15 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
     private lateinit var followBtn: View
     private lateinit var compass: View
     private lateinit var banner: View
-    private lateinit var arrow: TextView
+    private lateinit var arrow: ImageView
     private lateinit var manDist: TextView
     private lateinit var manText: TextView
     private lateinit var cancelReroute: TextView
+    private lateinit var addressCard: View
+    private lateinit var menuBtn: ImageButton
 
     private val settings by lazy { Settings(this) }
     private val favorites by lazy { Favorites(settings) }
-    private val gps by lazy { Gps(this, this) { notice(it) } }
-    private lateinit var speech: Speech
     private lateinit var menu: AppMenu
 
     private var follow = true
@@ -110,6 +117,8 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         compass = findViewById(R.id.compass)
         banner = findViewById(R.id.banner)
         cancelReroute = findViewById(R.id.cancelReroute)
+        addressCard = findViewById(R.id.addressCard)
+        menuBtn = findViewById(R.id.menu)
         arrow = findViewById(R.id.arrow)
         manDist = findViewById(R.id.manDist)
         manText = findViewById(R.id.manText)
@@ -119,8 +128,8 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         // the root takes the focus that the fields give up, so that no field holds it unasked
         root.isFocusableInTouchMode = true
         root.requestFocus()
-        speech = Speech(this) { notice(it) }
-        menu = AppMenu(this, this, settings, speech, store, favorites)
+        Navigation.created(this)
+        menu = AppMenu(this, this, settings, store, favorites)
         stats.visibility = if (settings.stats) View.VISIBLE else View.GONE
         setField(fromField, settings.from, settings.fromPick)
         setField(toField, settings.to, settings.toPick)
@@ -150,7 +159,7 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
             }
         }
         followBtn.setOnClickListener { setFollow(!follow) }
-        findViewById<View>(R.id.menu).setOnClickListener { menu.show() }
+        menuBtn.setOnClickListener { if (locked) unlock() else menu.show() }
         compass.setOnClickListener {
             settings.headingUp = !map.headingUp
             setHeadingUp(settings.headingUp)
@@ -209,17 +218,87 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         }
     }
 
-    // GPS is on whenever the app is in the foreground
+    // GPS and traffic are on while the screen is shown; with a route they go on without it
+    // (Navigation, NavService). Shown again, the screen gets the state as it is now.
+    private var shown = false
+
     override fun onStart() {
         super.onStart()
-        gps.start()
+        shown = true
+        watchLock()
+        Navigation.shown(this, this)
         TrafficFeed.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        watchLock()
     }
 
     override fun onStop() {
         super.onStop()
-        gps.stop()
+        shown = false
+        ui.removeCallbacks(lockWatch)
+        Navigation.hidden(this)
         TrafficFeed.stop()
+    }
+
+    // ---------------------------------------------------------------- over the lock screen
+    // While there is a route the screen is shown over the phone's lock screen: the map, the
+    // banner and the line of the drive, without unlocking. Whoever holds the locked phone
+    // must not get at what its owner stored, so in that time there is no address card (start,
+    // goal, favorites by name, the search) and no menu (favorites, the traffic key, the
+    // maps): the menu button is a lock, which asks Android to unlock. What stays are the
+    // map and its gestures, compass, follow, and "Cancel" of a new route for traffic.
+    private var locked = false
+    private var overLock = false
+    private val keyguard by lazy { getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager }
+
+    /** While the screen is shown in the locked mode, the phone is asked again and again
+     *  whether it still is locked. Android's message about an unlocking is not enough: it
+     *  may come before this screen is started (the notification tapped on the lock screen,
+     *  then unlocked), and the phone still calls itself locked while its lock screen goes. */
+    private val lockWatch = object : Runnable {
+        override fun run() {
+            lockMode()
+            if (shown && locked) ui.postDelayed(this, LOCK_WATCH_MS)
+        }
+    }
+
+    private fun watchLock() {
+        ui.removeCallbacks(lockWatch)
+        lockWatch.run()
+    }
+
+    /** takes the screen into the mode of the phone: locked or not */
+    private fun lockMode() {
+        val now = keyguard.isKeyguardLocked
+        if (now == locked) return
+        locked = now
+        if (now) {
+            listPopup.dismiss()
+            hideKeyboard()
+            activeField = null
+        }
+        menu.blocked = now
+        addressCard.visibility = if (now) View.GONE else View.VISIBLE
+        menuBtn.setImageResource(if (now) R.drawable.ic_lock else R.drawable.ic_menu)
+        menuBtn.contentDescription = getString(if (now) R.string.unlock else R.string.menu)
+    }
+
+    /** the lock button: Android asks for the PIN, the pattern or the finger */
+    private fun unlock() {
+        keyguard.requestDismissKeyguard(this, null)     // lockWatch sees the result
+    }
+
+    /** with a route the screen is shown over the lock screen, without one the lock screen is */
+    @Suppress("DEPRECATION")                // the window flag: Android 8.0 has no other way
+    private fun showOverLock(on: Boolean) {
+        if (on == overLock) return
+        overLock = on
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(on)
+        else if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
     }
 
     /** the view and the fields change all the time: they are stored when the app is left */
@@ -248,13 +327,12 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
 
     override fun onDestroy() {
         super.onDestroy()
-        gps.stop()
+        Navigation.destroyed()
         // a new activity may have set its own handler already
         if (Driver.onFrame === frameHandler) Driver.onFrame = null
         if (Driver.onFailure === failureHandler) Driver.onFailure = null
         if (TrafficFeed.listener === this) TrafficFeed.listener = null
         map.detach()
-        speech.shutdown()
     }
 
     /** the back key closes the menu first (the platform calls this while the manifest does not
@@ -266,7 +344,7 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) =
-        gps.onPermissionResult(requestCode, grantResults)
+        Navigation.onPermissionResult(requestCode, grantResults)
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -296,7 +374,7 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
     override fun routeTo(f: Favorite) = chooseFavorite(toField, f)
 
     override fun onTrafficChanged(routeChanged: Boolean) {
-        map.redraw()
+        if (shown) map.redraw()
         if (routeChanged) notice(getString(R.string.route_changed_for_traffic), true)
     }
 
@@ -311,36 +389,20 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
             TrafficFeed.poke()
         }
         map.setHeading(s.heading.toFloat())
-        speech.announce(s, settings.voice, settings.mapLanguage, settings.voiceBoostDb)
-        // the screen stays on while there is a route
+        Navigation.state(s)                      // the voice, and the service of a route
+        // the screen stays on while there is a route, and is shown over the lock screen
         if (s.haveRoute) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        showOverLock(s.haveRoute)
         // the next manoeuvre, while the vehicle is on the route
-        val onRoute = s.haveProg && (s.progFlags and Native.NAV_ON_ROUTE) != 0
-        if (onRoute && s.instr.isNotEmpty()) {
+        if (hasManoeuvre(s)) {
             banner.visibility = View.VISIBLE
-            arrow.text = arrowOf(s)
+            arrow.setImageBitmap(arrowPicture(resources, arrowOf(s), 48f))
             manDist.text = s.dist
             manDist.visibility = if (s.dist.isEmpty()) View.GONE else View.VISIBLE
             manText.text = s.instr
         } else banner.visibility = View.GONE
-        nav.text = when {
-            s.haveProg && (s.progFlags and Native.NAV_ARRIVED) != 0 -> getString(R.string.nav_arrived)
-            onRoute -> {
-                val km = s.leftM / 1000
-                val min = (if (s.leftSTraffic >= 0) s.leftSTraffic else s.leftS) / 60
-                val road = s.road.ifEmpty { s.posName }
-                if (road.isEmpty()) String.format(Locale.US, getString(R.string.nav_left), km, min)
-                else String.format(Locale.US, getString(R.string.nav_left_on), km, min, road)
-            }
-            s.haveProg && (s.progFlags and Native.NAV_OFF_ROUTE) != 0 ->
-                String.format(Locale.US, getString(R.string.nav_left_route), s.distM)
-            s.haveProg -> String.format(Locale.US, getString(R.string.nav_not_on_route), s.distM)
-            gps.denied -> getString(R.string.gps_no_permission)
-            !s.haveFix -> getString(R.string.gps_waiting)
-            s.posOk -> getString(R.string.gps_on_road, s.posName.ifEmpty { getString(R.string.road_unnamed) })
-            else -> getString(R.string.gps_no_road)
-        }
+        nav.text = navLine(resources, s, Navigation.gpsDenied)
         nav.visibility = View.VISIBLE
         // a new route for traffic ahead is coming: it can be cancelled until it is searched
         if (s.offer) {
@@ -373,23 +435,6 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
     private fun setHeadingUp(on: Boolean) {
         map.headingUp = on
         compass.isSelected = on
-    }
-
-    /** the arrow of a manoeuvre (roundabouts: anticlockwise, as driven on the right) */
-    private fun arrowOf(s: AppState): String {
-        if ((s.progFlags and Native.NAV_ARRIVED) != 0) return "⚑"
-        val left = s.nextSide < 0
-        return when (s.nextType) {
-            Native.MAN_ARRIVE -> "⚑"
-            Native.MAN_TURN_SLIGHT, Native.MAN_KEEP -> if (left) "↖" else "↗"
-            Native.MAN_TURN -> if (left) "←" else "→"
-            Native.MAN_TURN_SHARP -> if (left) "↙" else "↘"
-            Native.MAN_EXIT -> if (left) "↖" else "↗"
-            Native.MAN_JOIN, Native.MAN_NAME -> "↑"
-            Native.MAN_ROUNDABOUT, Native.MAN_ROUNDABOUT_EXIT ->
-                "↺" + if (s.nextExit > 0) s.nextExit.toString() else ""
-            else -> ""
-        }
     }
 
     /** the map reaches under the system bars; the cards keep away from them (ScreenLayout) */
@@ -449,6 +494,7 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
 
     /** a tap on the map fills the field that has the focus with that point, then routes */
     override fun onMapTap(lon: Double, lat: Double) {
+        if (locked) return
         val f = activeField ?: return
         val pick = doubleArrayOf(lon, lat)
         hideKeyboard()
@@ -470,6 +516,7 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
     /** a list under a field; with the keyboard (suggestions) or without (matches) */
     private fun showList(f: EditText, items: List<String>, keyboard: Boolean, onPick: (Int) -> Unit) {
         listPopup.dismiss()
+        if (locked) return                      // a list that was on its way when the phone was locked
         listPopup.anchorView = f
         listPopup.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, items))
         listPopup.isModal = !keyboard
@@ -625,24 +672,29 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         if (follow) setFollow(false)
     }
 
-    /** a fix from the receiver: handed over to the driver thread, as on a device */
-    override fun onFix(lon: Double, lat: Double, speed: Float, course: Float, timeMs: Long) {
-        Driver.call({
-            val r = Native.nFix(lon, lat, speed, course, timeMs)
-            val s = AppState.read()
-            // a route searched with this fix: only a failure is news, the voice tells the rest
-            val failed = (r and (Native.FIX_REROUTED or Native.FIX_ROUTED)) != 0 && !s.haveRoute
-            Pair(s, if (failed) Native.nErrText(s.routeErr) else null)
-        }) { (s, why) ->
-            applyState(s)
-            if (why != null) notice(getString(R.string.no_route, why))
-            if (follow && s.haveFix) map.setCenter(s.hereLon, s.hereLat, if (map.zoom < 15f) 16f else null)
-            else map.redraw()
+    /** the core took a fix (Navigation): its state, and the map after it */
+    override fun onFix(s: AppState, arrived: Boolean, noRoute: String?) {
+        applyState(s)
+        if (noRoute != null) notice(getString(R.string.no_route, noRoute))
+        if (arrived) {
+            // the goal is reached and the route cleared: the fields too, as with the blue cross
+            listPopup.dismiss()
+            setField(fromField, "", null)
+            setField(toField, "", null)
+            notice(getString(R.string.arrived))
         }
+        if (follow && s.haveFix) map.setCenter(s.hereLon, s.hereLat, if (map.zoom < 15f) 16f else null)
+        else map.redraw()
     }
+
+    override fun askPermission(name: String, requestCode: Int) = requestPermissions(arrayOf(name), requestCode)
 
     /** the line under the map says that the permission is missing */
     override fun onLocationDenied() {
         lastState?.let { applyState(it) }
+    }
+
+    private companion object {
+        const val LOCK_WATCH_MS = 500L      // how often a screen in the locked mode asks whether the phone still is locked
     }
 }

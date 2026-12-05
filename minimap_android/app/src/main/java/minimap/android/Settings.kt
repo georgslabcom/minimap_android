@@ -30,6 +30,8 @@ class Settings(ctx: Context) {
     var useRestricted by Flag("useRestricted", false)
     /** detours round jams may use smaller roads */
     var jamAreas by Flag("jamAreas", false)
+    /** the permission for notifications was asked for (once: with the first route, Navigation) */
+    var notifyAsked by Flag("notifyAsked", false)
     /** night mode as the system has it; off: always day */
     var nightFollowsSystem by Flag("nightFollowSystem", true)
 

@@ -12,7 +12,7 @@ submodule that refers to the [minimap](https://github.com/georgslabcom/minimap) 
 
 | | |
 |---|---|
-| Application version | 0.42a |
+| Application version | 0.46a |
 | Required driver version | 2026-12-05.9 (the revision the submodule refers to) |
 | Supported Android versions | 8.0 (API level 26) and later |
 | Supported architectures | `arm64-v8a`, `armeabi-v7a`, `x86_64` |

@@ -28,6 +28,7 @@ static void route_drop(void)
     S.have_prog = 0;
     S.offer = 0;
     S.have_ahead = 0;
+    S.drove = 0;
     traffic_show();                    /* no route: no event shown, all still stored */
 }
 
@@ -304,6 +305,7 @@ void app_set_ends(int have_start, double lon0, double lat0, int from_fix, int ha
     S.rs[1] = lat0;
     S.rs[2] = lon1;
     S.rs[3] = lat1;
+    S.drove = 0;
     traffic_forget();
 }
 
@@ -419,6 +421,14 @@ int app_fix(const mm_nav_fix *fix)
     if (S.have_prog) text_announce(out & APP_FIX_REROUTED);
     if (traffic[0]) text_say_add(seq, traffic);
     if (S.say_seq != seq) out |= APP_FIX_SAY;
+    /* the goal reached after a drive to it: said above, and the route has done its work */
+    if (S.have_prog && (S.prog.flags & MM_NAV_ON_ROUTE)) {
+        if (!(S.prog.flags & MM_NAV_ARRIVED)) S.drove = 1;
+        else if (S.drove) {
+            out |= APP_FIX_ARRIVED;
+            app_route_clear();
+        }
+    }
     return out;
 }
 

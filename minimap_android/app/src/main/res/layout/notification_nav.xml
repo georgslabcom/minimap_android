@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the notification of a drive, closed: the banner of the screen in one line (NavService).
+     This is what the lock screen shows. Android gives a closed notification about 48dp of
+     height for an app's own content (Android 12 and later): the line fills it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/banner"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:minHeight="48dp"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="4dp">
+
+    <ImageView
+        android:id="@+id/nArrow"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
+        android:importantForAccessibility="no"
+        android:scaleType="centerInside"
+        android:tint="@color/on_primary_container" />
+
+    <TextView
+        android:id="@+id/nDist"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
+        android:singleLine="true"
+        android:textColor="@color/on_primary_container"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/nText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textColor="@color/on_primary_container"
+        android:textSize="19sp" />
+</LinearLayout>

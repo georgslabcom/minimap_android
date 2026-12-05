@@ -18,6 +18,7 @@
     <string name="clear_x" translatable="false">✕</string>
     <string name="follow">Follow</string>
     <string name="menu">Menu</string>
+    <string name="unlock">Unlock the phone</string>
     <string name="compass">North up or direction of travel up</string>
     <string name="cancel_reroute">Cancel new route</string>
     <!-- seconds until the new route is searched -->
@@ -26,6 +27,10 @@
 
     <!-- the line under the map: the drive, or the GPS -->
     <string name="nav_arrived">Arrived</string>
+    <string name="arrived">You have arrived</string>
+    <string name="nav_running">Navigation is running</string>
+    <string name="nav_no_background">Android did not allow navigation in the background: it stops when the app is left</string>
+    <string name="channel_navigation">Navigation</string>
     <string name="nav_left">%1$.1f km · %2$.0f min left</string>
     <!-- %3$s: the road the vehicle is on -->
     <string name="nav_left_on">%1$.1f km · %2$.0f min left · on %3$s</string>

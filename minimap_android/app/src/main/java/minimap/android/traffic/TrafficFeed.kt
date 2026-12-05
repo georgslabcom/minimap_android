@@ -17,7 +17,8 @@ import java.util.Locale
  * Asks the chosen traffic service for closures and jams along the route ahead and hands
  * them to the native part, which draws them, puts them on the roads for the route search,
  * and offers a new route for those ahead (app_core.h). Requests may cost money, so:
- *  - only while the app is in the foreground, Traffic is on, a key is set and there is a route
+ *  - only while the app is shown or the service of a route runs (NavService), Traffic is on,
+ *    a key is set and there is a route
  *  - only for the grid cells along the next AHEAD_M of the route (TrafficCache), each answer
  *    kept for the update interval; a new route over the same roads asks again for nothing
  *  - answers are refreshed only while driving or when the route is new: a route on the
@@ -89,7 +90,8 @@ object TrafficFeed {
         handler.post { lastNotice = ""; if (key != refusedKey) refusedKey = null }
     }
 
-    /** while an activity is started (counted: a new activity may start before the old one stops) */
+    /** while an activity is started, and while the service of a route runs (counted: one may
+     *  start before the other stops) */
     fun start() = handler.post {
         starts++
         running = true

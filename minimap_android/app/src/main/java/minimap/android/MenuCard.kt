@@ -37,6 +37,14 @@ class MenuCard(private val act: Activity) {
      *  the page is left (another page, or the menu closes). */
     var onLeave: (() -> Unit)? = null
 
+    /** The phone is locked and the app is shown over its lock screen: the menu is closed and
+     *  no page is shown, whoever asks for one (the end of an import, a start held back). */
+    var blocked = false
+        set(v) {
+            field = v
+            if (v && isOpen) hide()
+        }
+
     init {
         card.clipToOutline = true               // a pressed line stays inside the round corners
         layer.setOnClickListener { if (!locked) hide() }    // a tap beside the card
@@ -71,6 +79,7 @@ class MenuCard(private val act: Activity) {
      */
     fun page(title: String?, before: (() -> Unit)?, entries: MenuCard.() -> Unit) {
         leave()
+        if (blocked) return
         val again = isOpen && title == this.title
         if (!isOpen) {
             buttons.visibility = View.INVISIBLE

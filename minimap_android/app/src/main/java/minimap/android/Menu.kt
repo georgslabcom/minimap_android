@@ -33,7 +33,7 @@ interface Screen {
  * thread. The larger pages have their own files (FavoritesPage, MapsPage, TrafficPage).
  */
 class AppMenu(private val act: Activity, private val screen: Screen, private val settings: Settings,
-              private val speech: Speech, store: MapStore, favorites: Favorites) {
+              store: MapStore, favorites: Favorites) {
     private val card = MenuCard(act)
     private val favorites = FavoritesPage(act, card, favorites, screen) { mainPage() }
     val maps = MapsPage(act, card, store, screen, settings) { settingsPage() }
@@ -42,13 +42,18 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
     /** the menu button */
     fun show(): Unit = mainPage()
 
+    /** the phone is locked: no page of the menu is shown until it is unlocked (MenuCard.blocked) */
+    var blocked: Boolean
+        get() = card.blocked
+        set(v) { card.blocked = v }
+
     /** the back key; false = the menu was not open */
     fun back(): Boolean = card.back()
 
     private fun mainPage(): Unit = card.page(null, null) {
         switch(R.string.menu_voice, settings.voice) { on ->
             settings.voice = on
-            if (!on) speech.stop()
+            if (!on) Navigation.silence()
         }
         opens(act.getString(R.string.menu_favorites)) { favorites.show() }
         opens(act.getString(R.string.menu_settings)) { settingsPage() }

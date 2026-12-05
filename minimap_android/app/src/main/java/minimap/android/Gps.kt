@@ -8,19 +8,19 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.Looper
 import android.os.SystemClock
 
 /**
- * The GPS receiver (platform LocationManager), on while the app is in the foreground: asks
- * for the permission, and hands every fix on. All on the main thread.
+ * The GPS receiver (platform LocationManager) and its permission. It belongs to the process,
+ * not to a screen: Navigation switches it on and off. Every fix is handed on, on the main
+ * thread.
  */
-class Gps(private val act: Activity, private val listener: Listener, private val notice: (String) -> Unit) :
+class Gps(private val ctx: Context, private val listener: Listener, private val notice: (String) -> Unit) :
     LocationListener {
     interface Listener {
         /** speed in m/s and course in degrees, -1 = not known; time: ms since the device started */
         fun onFix(lon: Double, lat: Double, speed: Float, course: Float, timeMs: Long)
-        /** the user refused the permission for the location */
-        fun onLocationDenied()
     }
 
     /** the permission was refused: it is not asked for again in this run */
@@ -28,42 +28,43 @@ class Gps(private val act: Activity, private val listener: Listener, private val
         private set
     private var listening = false
 
+    fun permitted() =
+        ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** asks for the permission if it is missing; the answer goes to onPermissionResult */
+    fun ask(act: Activity) {
+        if (!permitted() && !denied)
+            act.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+    }
+
+    /** the activity's onRequestPermissionsResult: true = granted, false = refused, null = not ours */
+    fun onPermissionResult(requestCode: Int, grantResults: IntArray): Boolean? {
+        if (requestCode != REQ_LOCATION) return null
+        denied = !(grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+        return !denied
+    }
+
+    /** without the permission nothing happens */
     fun start() {
-        if (listening) return
-        if (act.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            if (!denied)
-                act.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
-            return
-        }
+        if (listening || !permitted()) return
         denied = false
-        val lm = act.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) notice(act.getString(R.string.location_off))
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) notice(ctx.getString(R.string.location_off))
         try {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, act.mainLooper)
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper())
             listening = true
         } catch (e: SecurityException) {
-            notice(act.getString(R.string.location_no_permission))
+            notice(ctx.getString(R.string.location_no_permission))
         } catch (e: IllegalArgumentException) {
-            notice(act.getString(R.string.location_no_gps))
+            notice(ctx.getString(R.string.location_no_gps))
         }
     }
 
     fun stop() {
         if (!listening) return
-        (act.getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(this)
+        (ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(this)
         listening = false
-    }
-
-    /** the activity's onRequestPermissionsResult */
-    fun onPermissionResult(requestCode: Int, grantResults: IntArray) {
-        if (requestCode != REQ_LOCATION) return
-        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) start()
-        else {
-            denied = true
-            notice(act.getString(R.string.location_needed))
-            listener.onLocationDenied()
-        }
     }
 
     override fun onLocationChanged(loc: Location) {

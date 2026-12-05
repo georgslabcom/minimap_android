@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- traffic from an online service (Menu → Traffic) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- a route goes on with the screen off (NavService): a foreground service of the kind
+         "location", its notification (asked for from Android 13 on), the processor awake -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- Android 11 and later show an app only the services it declares here: without this
@@ -42,5 +48,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- runs while there is a route; not for other apps -->
+        <service
+            android:name=".NavService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 </manifest>

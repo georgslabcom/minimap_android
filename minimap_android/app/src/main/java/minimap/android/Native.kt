@@ -45,6 +45,7 @@ object Native {
     // app_fix() result bits
     const val FIX_REROUTED = 1
     const val FIX_ROUTED = 2
+    const val FIX_ARRIVED = 8
 
     // mm_nav_manoeuvre.type (minimap_nav.h)
     const val MAN_NONE = 0

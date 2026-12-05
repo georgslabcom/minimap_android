@@ -44,6 +44,7 @@
 #define APP_FIX_REROUTED 1     /* the route was left: a new route was searched from the fix */
 #define APP_FIX_ROUTED 2       /* the first fix arrived and the route from it was searched */
 #define APP_FIX_SAY 4          /* a new announcement is in app_state.say */
+#define APP_FIX_ARRIVED 8      /* the goal was reached by driving there: the route is cleared */
 
 /* Announcements of the next manoeuvre: on a fast road (GPS speed from 60 km/h, or without a
  * speed a motorway or trunk road or their ramps) at FAR_FAST and NEAR_FAST metres before it,
@@ -107,6 +108,9 @@ typedef struct {
     uint32_t ann_gen;                  /* the route the announcements below belong to */
     uint8_t ann_type, ann_exit, ann_far, ann_near, ann_arrived;
     uint32_t ann_index;
+    /* a fix was on a route to the present goal with more than the arrival distance left:
+     * the goal is driven to, and reaching it ends the route (app_fix) */
+    uint8_t drove;
 
     /* last frame */
     int frame_ok;
@@ -213,7 +217,11 @@ int app_matches(const char *query, double ref_lon, double ref_lat, app_match *ou
 /* One GPS fix: on the road, on the route, new route if the route was left. A course
  * without a speed is not used: receivers report one while standing still, and the fix
  * would not fit the road or the route it is on. A fix without a position (not a number) is
- * left out: 0, nothing changes. */
+ * left out: 0, nothing changes.
+ * The goal reached (the driver's MM_NAV_ARRIVED) after a fix further back on a route to it:
+ * the arrival is announced and the route cleared as by app_route_clear(), with
+ * APP_FIX_ARRIVED. A route whose goal is where the vehicle stands already is not driven:
+ * it stays, shown as arrived. */
 int app_fix(const mm_nav_fix *fix);
 void app_fix_clear(void);
 
