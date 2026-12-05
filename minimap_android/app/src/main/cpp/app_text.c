@@ -58,6 +58,7 @@ const char *app_err_text(int e)
     case MM_E_LIMIT: return text(TXT_ERR_LIMIT);
     case MM_E_NOROAD: return text(TXT_ERR_NOROAD);
     case MM_E_NOROUTE: return text(TXT_ERR_NOROUTE);
+    case MM_E_STOPPED: return text(TXT_ERR_STOPPED);
     case APP_E_NOMAP: return text(TXT_ERR_NOMAP);
     case APP_E_NOFIX: return text(TXT_ERR_NOFIX);
     case APP_E_NOENDS: return text(TXT_ERR_NOENDS);
@@ -92,6 +93,7 @@ void text_road_label(int map, int32_t name, int speech, char *out, size_t cap)
         if (!ref || !*ref) snprintf(out, cap, "%s", buf);
         else if (!buf[0]) snprintf(out, cap, "%s", ref);
         else snprintf(out, cap, "%s (%s)", buf, ref);
+        core_clean_name(out);
         return;
     }
     /* spoken: the name, or the number of a road without one, between the two marks that
@@ -148,18 +150,26 @@ static void instruction(const mm_nav_manoeuvre *m, int speech, char *out, size_t
     else snprintf(out, cap, "%s", go);
 }
 
+/* A length or a time as a whole number for a text: one that is no number is 0, and none is
+ * larger than ten million, which no text needs (the conversion of a larger value is not
+ * defined in C, and the callers multiply by up to 50). */
+static int whole(float v)
+{
+    return !(v > -1e7f) ? (v < 0.0f ? -10000000 : 0) : v < 1e7f ? (int)v : 10000000;
+}
+
 void text_dist(float d, int speech, char *out, size_t cap)
 {
     char n[24];
     if (d >= 950.0f) {
         double km = floor(d / 100.0 + 0.5) / 10.0;
-        int whole = fabs(km - floor(km)) < 0.05;
-        snprintf(n, sizeof n, whole ? "%.0f" : "%.1f", km);
+        int full = fabs(km - floor(km)) < 0.05;
+        snprintf(n, sizeof n, full ? "%.0f" : "%.1f", km);
         char *point = strchr(n, '.');
         if (point) *point = text(TXT_DECIMAL_POINT)[0];
-        text_put(out, cap, !speech ? TXT_SHOW_KM : whole && km < 1.5 ? TXT_SAY_KM_ONE : TXT_SAY_KM, n, NULL, NULL);
+        text_put(out, cap, !speech ? TXT_SHOW_KM : full && km < 1.5 ? TXT_SAY_KM_ONE : TXT_SAY_KM, n, NULL, NULL);
     } else {
-        int r = d < 100.0f ? (int)(d / 10.0f + 0.5f) * 10 : (int)(d / 50.0f + 0.5f) * 50;
+        int r = d < 100.0f ? whole(d / 10.0f + 0.5f) * 10 : whole(d / 50.0f + 0.5f) * 50;
         if (r < 10) r = 10;
         text_put(out, cap, speech ? TXT_SAY_M : TXT_SHOW_M, num(r, n, sizeof n), NULL, NULL);
     }
@@ -168,7 +178,7 @@ void text_dist(float d, int speech, char *out, size_t cap)
 void text_minutes(float s, char *out, size_t cap)
 {
     char n[16];
-    int m = (int)(s / 60.0f + 0.5f);
+    int m = whole(s / 60.0f + 0.5f);
     if (m < 1) text_put(out, cap, TXT_SAY_UNDER_A_MINUTE, NULL, NULL, NULL);
     else text_put(out, cap, m == 1 ? TXT_SAY_MINUTE_ONE : TXT_SAY_MINUTES, num(m, n, sizeof n), NULL, NULL);
 }
@@ -253,7 +263,7 @@ void text_announce(int rerouted)
         /* "Route: 8.5 kilometres, 10 minutes." and the first manoeuvre */
         char len[32], time[32], n[16], sum[120];
         text_dist(S.route.length_m, 1, len, sizeof len);
-        int min = (int)(S.route.time_s / 60.0f + 0.5f);
+        int min = whole(S.route.time_s / 60.0f + 0.5f);
         if (min < 1) min = 1;
         text_put(time, sizeof time, min == 1 ? TXT_SAY_MINUTE_ONE : TXT_SAY_MINUTES, num(min, n, sizeof n), NULL, NULL);
         text_put(sum, sizeof sum, rerouted ? TXT_SAY_NEW_ROUTE : TXT_SAY_ROUTE, len, time, NULL);

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -15,14 +16,24 @@
         </intent>
     </queries>
 
+    <!-- dataExtractionRules: a copy to another device leaves the traffic keys out.
+         memtagMode: on a device with memory tagging, a read or write of the native part
+         beyond its memory ends the app instead of going on with wrong data. Both are read by
+         Android 12 and later only. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:memtagMode="async"
+        tools:targetApi="s"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/AppTheme">
-        <!-- no restart on rotation: the native state belongs to the process, not the activity -->
+        <!-- no restart on rotation: the native state belongs to the process, not the activity.
+             singleTask: one instance, whoever starts it (the frames and the native state are
+             the process's, a second screen would take them from the first) -->
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density"
             android:exported="true"
             android:windowSoftInputMode="adjustNothing|stateHidden">

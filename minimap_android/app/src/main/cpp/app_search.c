@@ -156,6 +156,7 @@ int app_suggest(const char *prefix, char out[][APP_SUGGEST_LEN], int max)
     qsort(all, (size_t)n, sizeof all[0], cmp_str);
     if (n > max) n = max;
     memcpy(out, all, (size_t)n * sizeof all[0]);
+    for (int i = 0; i < n; i++) core_clean_name(out[i]);    /* shown in a list */
     return n;
 }
 
@@ -195,6 +196,9 @@ static void town_of(mm_map *m, int32_t x, int32_t y, char *out, size_t cap)
  * point, if it is nearer: the groups kept are the nearest ones. */
 #define GROUP_M 3000.0
 #define MAX_GROUPS 512
+#define MAX_NUMBERS 100000             /* house numbers of one search: more are not looked at. The
+                                        * driver reports each of a street, and a damaged map can
+                                        * make that many more than any street has */
 
 typedef struct {
     int map;
@@ -211,6 +215,7 @@ typedef struct {
 static struct {
     group g[MAX_GROUPS];
     int ng;
+    int numbers;                       /* reported in this search */
     int map;
     double r2;                         /* GROUP_M squared, in file units */
     int32_t rx, ry;                    /* the reference point, file units */
@@ -220,6 +225,8 @@ static struct {
 static void group_cb(void *user, const mm_address *a)
 {
     (void)user;
+    if (G.numbers >= MAX_NUMBERS) return;
+    G.numbers++;
     int k;
     for (k = 0; k < G.ng; k++) {
         group *g = &G.g[k];
@@ -323,6 +330,7 @@ int app_matches(const char *query, double ref_lon, double ref_lat, app_match *ou
     snprintf(street, sizeof street, "%s", q);
     char *number = split_number(street);
     G.ng = 0;
+    G.numbers = 0;
     for (int k = 0; k < S.n_maps; k++) {
         mm_map *m = &S.maps[k];
         if (!mm_has_addresses(m)) continue;
@@ -360,7 +368,11 @@ int app_matches(const char *query, double ref_lon, double ref_lat, app_match *ou
             dup = !strcmp(all[j].what, r->what) && !strcmp(all[j].area, r->area);
         if (!dup) n++;
     }
-    for (int i = 0; i < n; i++) all[i].dist_m = core_metres(ref_lon, ref_lat, all[i].lon, all[i].lat);
+    for (int i = 0; i < n; i++) {
+        all[i].dist_m = core_metres(ref_lon, ref_lat, all[i].lon, all[i].lat);
+        core_clean_name(all[i].what);          /* names of the map: shown, and parts of one answer */
+        core_clean_name(all[i].area);
+    }
     qsort(all, (size_t)n, sizeof all[0], cmp_match);
     memcpy(out, all, (size_t)(n < max ? n : max) * sizeof all[0]);
     return n;

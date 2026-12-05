@@ -62,14 +62,18 @@ object Native {
     // mm_route.restricted
     const val ROUTE_THROUGH = 0x10
 
+    /** between the parts of an answer that is one text (app_core.h): no text has it inside */
+    const val PART_SEP = 0x1f
+    val SEP = PART_SEP.toChar()
+
     /** the cache of cacheKb KiB; 0, or -1 if there is no memory for it (then nothing is cached,
      *  and no route can be searched) */
     @JvmStatic external fun nInit(cacheKb: Int): Int
     @JvmStatic external fun nCloseMaps()
-    /** "ok|region|features" or "error|reason" */
-    @JvmStatic external fun nOpenMap(path: String): String
-    /** opens, checks the CRC and closes again: "ok|region|features" or "error|reason" */
-    @JvmStatic external fun nCheckFile(path: String): String
+    /** "ok", region, features or "error", reason, with SEP between them; the path as UTF-8 */
+    @JvmStatic external fun nOpenMap(path: ByteArray): String
+    /** opens, checks the CRC and closes again: the same answer */
+    @JvmStatic external fun nCheckFile(path: ByteArray): String
     @JvmStatic external fun nDataCentre(out: DoubleArray): Boolean
 
     /** records a frame; counts: point floats, run floats, label floats, label bytes, overflow */
@@ -95,7 +99,7 @@ object Native {
     /** names on the maps that begin with the text, exactly as typed */
     @JvmStatic external fun nSuggest(prefix: ByteArray): Array<String>
     /** every place and street occurrence (or the position typed as "lat, lon"), nearest first:
-     *  "what|area" each; out: lon, lat, metres */
+     *  what, SEP, area each; out: lon, lat, metres */
     @JvmStatic external fun nMatches(query: ByteArray, refLon: Double, refLat: Double, out: DoubleArray): Array<String>
     /** the road nearest to a point (within 100 m), "" = none */
     @JvmStatic external fun nDescribe(lon: Double, lat: Double): String

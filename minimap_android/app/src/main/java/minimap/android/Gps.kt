@@ -8,6 +8,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.SystemClock
 
 /**
  * The GPS receiver (platform LocationManager), on while the app is in the foreground: asks
@@ -16,7 +17,7 @@ import android.os.Bundle
 class Gps(private val act: Activity, private val listener: Listener, private val notice: (String) -> Unit) :
     LocationListener {
     interface Listener {
-        /** speed in m/s and course in degrees, -1 = not known; time: UNIX ms */
+        /** speed in m/s and course in degrees, -1 = not known; time: ms since the device started */
         fun onFix(lon: Double, lat: Double, speed: Float, course: Float, timeMs: Long)
         /** the user refused the permission for the location */
         fun onLocationDenied()
@@ -70,7 +71,11 @@ class Gps(private val act: Activity, private val listener: Listener, private val
         // a direction the receiver itself rates as poor (standing still) is not used
         val course = if (loc.hasBearing() && !(loc.hasBearingAccuracy() && loc.bearingAccuracyDegrees > 45f))
             loc.bearing else -1f
-        listener.onFix(loc.longitude, loc.latitude, speed, course, loc.time)
+        // the time since the device started, not the clock's: the native part counts seconds
+        // with it (the offer of a new route), and a clock can be set, also backwards
+        // (a provider that does not say when its fix was taken: now)
+        val at = if (loc.elapsedRealtimeNanos > 0) loc.elapsedRealtimeNanos / 1_000_000 else SystemClock.elapsedRealtime()
+        listener.onFix(loc.longitude, loc.latitude, speed, course, at)
     }
 
     @Deprecated("Deprecated in Java")

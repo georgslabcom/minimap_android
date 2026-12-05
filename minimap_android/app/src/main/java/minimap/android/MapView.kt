@@ -56,8 +56,9 @@ class Palette(night: Boolean) {
     val background = if (night) 0xFF1E2126.toInt() else 0xFFF2EFE9.toInt()
     val halo = if (night) background else Color.WHITE
     private val route = if (night) 0xFF5C8DFF.toInt() else 0xFF286EEB.toInt()
-    /** the vehicle: dark blue by day, a light blue on the dark map; neither is the route's blue */
-    val vehicle = if (night) 0xFFB3D4FF.toInt() else 0xFF0D47A1.toInt()
+    /** the border around the vehicle (its own colour is MapView's): dark on the light map,
+     *  white on the dark one */
+    val vehicleEdge = if (night) Color.WHITE else 0xFF1E2126.toInt()
     private val closed = if (night) 0xFFFF5A5A.toInt() else 0xFFD32F2F.toInt()
     private val jam = if (night) 0xFFFFA742.toInt() else 0xFFF57C00.toInt()
     private val place = if (night) 0xFFE6E6E6.toInt() else 0xFF1E1E1E.toInt()
@@ -128,7 +129,7 @@ class MapView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     val centerLat get() = World.lat(cwy)
 
     // Heading up: the map turns so that the direction of travel points up, around the centre
-    // (cwx, cwy), which then sits 60 % down the screen. The driver draws north up; the turn is
+    // (cwx, cwy), which sits below the screen's middle (anchorY). The driver draws north up; the turn is
     // the canvas's, and a turned frame is a square that covers the screen at any angle, so
     // turning costs no driver time.
     var headingUp = false
@@ -148,11 +149,13 @@ class MapView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         if (headingUp && h != target) { target = h; invalidate() }
     }
 
-    // Held sideways, the cards cover the left half of the screen (ScreenLayout): the centre,
-    // and with it the position that is followed, lies in the middle of the right half.
+    // Where the centre lies on the screen, and with it the position that is followed.
+    // Across: the middle; held sideways, the cards cover the left half of the screen
+    // (ScreenLayout), so the middle of the right half. Down: ANCHOR_DOWN of the height, the
+    // same with north up and with the direction of travel up.
     private val sideways get() = ScreenLayout.isSideways(width, height)
     private fun anchorX() = width / scale * if (sideways) 0.75f else 0.5f
-    private fun anchorY() = height / scale * if (headingUp) 0.60f else 0.5f
+    private fun anchorY() = height / scale * ANCHOR_DOWN
 
     /** how far the world point under screen pixel (px, py) lies from the centre, at zoom z */
     private fun offset(px: Float, py: Float, z: Float): Pair<Double, Double> {
@@ -180,6 +183,10 @@ class MapView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         val dx = max(kotlin.math.abs(x1 - x0), 1.0); val dy = max(kotlin.math.abs(y1 - y0), 1.0)
         val ppu = min(lw / dx, lh / dy)
         zoom = (ln(ppu) / ln(2.0) + 24.0).toFloat().coerceIn(MIN_ZOOM, 17f)
+        // the two points around the screen's middle height, not around the centre below it
+        val (ox, oy) = offset(anchorX() * scale, height / 2f, zoom)
+        cwx = (cwx - ox).coerceIn(0.0, World.SIZE - 1)
+        cwy = (cwy - oy).coerceIn(0.0, World.SIZE - 1)
         changed()
     }
 
@@ -324,9 +331,10 @@ class MapView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private fun sx(lon: Double, ppu: Double) = ((World.x(lon) - cwx) * ppu).toFloat()
     private fun sy(lat: Double, ppu: Double) = ((World.y(lat) - cwy) * ppu).toFloat()
 
-    private fun dot(c: Canvas, x: Float, y: Float, color: Int, r: Float = 5f) {
-        marker.color = pal.halo
-        c.drawCircle(x, y, r + 1.5f, marker)
+    private fun dot(c: Canvas, x: Float, y: Float, color: Int, r: Float = 5f, edge: Float = 1.5f,
+                    edgeColor: Int = pal.halo) {
+        marker.color = edgeColor
+        c.drawCircle(x, y, r + edge, marker)
         marker.color = color
         c.drawCircle(x, y, r, marker)
     }
@@ -340,7 +348,12 @@ class MapView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     // The vehicle, where the core says it is (on the route, on its road, or at the fix): an
     // arrow in the direction of travel, in one colour. The direction is the one the map turns
-    // to (setHeading), kept while standing; until one is known, a circle.
+    // to (setHeading), kept while standing; until one is known, a circle. The colour is the
+    // blue of the round buttons that are on (R.color.primary, with its night value). Both
+    // have a border (Palette.vehicleEdge: dark by day, white by night): without it the blue
+    // arrow has no edge on the blue route it lies on.
+    private val vehicleColor = context.getColor(R.color.primary)
+
     private val arrow = Path().apply {
         moveTo(0f, -ARROW)                      // the tip
         lineTo(ARROW * 0.72f, ARROW * 0.82f)
@@ -349,12 +362,21 @@ class MapView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         close()
     }
 
+    // drawn along the arrow's outline before the arrow: the half outside it is the border
+    private val arrowEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 2 * ARROW_EDGE
+    }
+
     private fun vehicle(c: Canvas, x: Float, y: Float) {
-        marker.color = pal.vehicle
-        if (!headingKnown) { c.drawCircle(x, y, ARROW * 0.6f, marker); return }
+        if (!headingKnown) { dot(c, x, y, vehicleColor, ARROW * 0.6f, ARROW_EDGE, pal.vehicleEdge); return }
         c.save()
         c.translate(x, y)
         c.rotate(heading)                       // the canvas has north up here: degrees clockwise from it
+        arrowEdge.color = pal.vehicleEdge
+        c.drawPath(arrow, arrowEdge)
+        marker.color = vehicleColor
         c.drawPath(arrow, marker)
         c.restore()
     }
@@ -466,8 +488,10 @@ class MapView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     }
 
     companion object {
+        private const val ANCHOR_DOWN = 0.6f // the map's centre: this part of the height from the top
         private const val ARROW = 18f       // the vehicle's arrow from its middle to its tip, in dp
-        const val MIN_ZOOM = 4f
+        private const val ARROW_EDGE = 3f   // the border around the arrow and the circle, in dp
+        const val MIN_ZOOM = 5f
         const val MAX_ZOOM = 20f
     }
 }

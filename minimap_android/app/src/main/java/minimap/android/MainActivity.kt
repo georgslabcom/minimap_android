@@ -159,6 +159,7 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         setFollow(true)
 
         Driver.onFrame = frameHandler
+        Driver.onFailure = failureHandler
         TrafficFeed.configure(settings, this)
         TrafficFeed.listener = this
 
@@ -171,25 +172,38 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         val areas = settings.jamAreas
         val known = MapStore.opened
         val kb = settings.cacheKb
+        // The start has a marker (Settings.starting), set before the maps are opened and
+        // cleared with the first frame after that. Still set now, the last start did not get
+        // that far: a map ended or stalled the native part. Then the maps are held back, and
+        // the Maps page offers to delete one or to open them after all.
+        if (known == null) {
+            if (settings.starting && store.files().isNotEmpty()) MapStore.heldBack = true
+            else settings.starting = true
+        }
+        val held = MapStore.heldBack
         Driver.call({
             var cacheOk = true
             val infos = known ?: run {
+                store.clearLeftovers()
                 cacheOk = Native.nInit(kb) == Native.OK
                 Native.nSetUseRestricted(restricted)
                 Native.nSetJamAreas(areas)
-                store.openAll()
+                if (held) store.unopened() else store.openAll()
             }
+            // where the first map has its data: only asked for when there is no view to go back to
             val c = DoubleArray(2)
-            Started(infos, if (Native.nDataCentre(c)) c else null, AppState.read(), cacheOk)
+            Started(infos, if (!hadView && Native.nDataCentre(c)) c else null, AppState.read(), cacheOk)
         }) { r ->
             val infos = r.infos
             val centre = r.centre
             MapStore.opened = infos
             applyState(r.state)
+            started = true                          // the next frame is one after the maps were opened
             if (!hadView && centre != null) showMapAt(centre[0], centre[1]) else map.redraw()
             if (!r.cacheOk) notice(getString(R.string.no_cache))
             if (known == null) {
-                if (infos.isEmpty()) notice(getString(R.string.no_map_yet))
+                if (held) { notice(getString(R.string.maps_held_back)); menu.maps.show() }
+                else if (infos.isEmpty()) notice(getString(R.string.no_map_yet))
                 else infos.filter { !it.ok }.forEach { notice("${it.file.name}: ${it.error}") }
             }
         }
@@ -215,7 +229,16 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         settings.saveEnds(fromField.text.toString(), fromPick, toField.text.toString(), toPick)
     }
 
+    /** the maps are opened (or held back): a frame from now on was drawn after that */
+    private var started = false
+
+    private val failureHandler: (Throwable) -> Unit = { t ->
+        notice(getString(R.string.driver_failed, t.javaClass.simpleName))
+    }
+
     private val frameHandler: (Frame) -> Unit = { f ->
+        // the start got as far as a frame with its maps: its marker goes
+        if (started && !MapStore.heldBack && settings.starting) settings.starting = false
         map.show(f)
         lastFrame = f
         lastStats = f.stats
@@ -228,9 +251,9 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
         gps.stop()
         // a new activity may have set its own handler already
         if (Driver.onFrame === frameHandler) Driver.onFrame = null
+        if (Driver.onFailure === failureHandler) Driver.onFailure = null
         if (TrafficFeed.listener === this) TrafficFeed.listener = null
         map.detach()
-        menu.close()
         speech.shutdown()
     }
 
@@ -515,8 +538,8 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
                 0 -> notice(getString(R.string.not_found, query))
                 1 -> choose(f, texts[0], v[0], v[1])
                 else -> showList(f, texts.mapIndexed { i, t ->
-                    val area = t.substringAfter('|')
-                    t.substringBefore('|') + (if (area.isNotEmpty()) " · $area" else "") + " · " + distText(v[i * 3 + 2])
+                    val area = t.substringAfter(Native.SEP, "")
+                    t.substringBefore(Native.SEP) + (if (area.isNotEmpty()) " · $area" else "") + " · " + distText(v[i * 3 + 2])
                 }, false) { i -> choose(f, texts[i], v[i * 3], v[i * 3 + 1]) }
             }
         }
@@ -524,8 +547,8 @@ class MainActivity : Activity(), Screen, MapView.Listener, Gps.Listener, Traffic
 
     /** a match ("what|area") becomes the field's point; its text can be edited and searched again */
     private fun choose(f: EditText, t: String, lon: Double, lat: Double) {
-        val area = t.substringAfter('|')
-        setField(f, t.substringBefore('|') + if (area.isNotEmpty()) ", $area" else "", doubleArrayOf(lon, lat))
+        val area = t.substringAfter(Native.SEP, "")
+        setField(f, t.substringBefore(Native.SEP) + if (area.isNotEmpty()) ", $area" else "", doubleArrayOf(lon, lat))
         picked(f)
     }
 

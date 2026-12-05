@@ -57,6 +57,7 @@ KOTLIN_HAS(MAN_ROUNDABOUT, MM_NAV_ROUNDABOUT, 8);
 KOTLIN_HAS(MAN_ROUNDABOUT_EXIT, MM_NAV_ROUNDABOUT_EXIT, 9);
 KOTLIN_HAS(MAN_NAME, MM_NAV_NAME, 10);
 KOTLIN_HAS(ROUTE_THROUGH, MM_ROUTE_THROUGH, 0x10);
+KOTLIN_HAS(PART_SEP, APP_PART_SEP, 0x1f);
 /* the layout of a recorded frame: Kotlin unpacks the key of a run as class * 4 + pass */
 KOTLIN_HAS(PASSES, MM_PASS_THIN < 4, 1);
 
@@ -298,6 +299,26 @@ static jstring jstr(JNIEnv *env, const char *s)
     return r;
 }
 
+/* A file's path as UTF-8 bytes, like every text (GetStringUTFChars would give modified
+ * UTF-8: another file name for a character outside the Basic Multilingual Plane). 0 = none,
+ * or longer than a path can be: it is not cut, which would name another file. */
+static int path_to_c(JNIEnv *env, jbyteArray a, char *out, size_t cap)
+{
+    jsize n = a ? (*env)->GetArrayLength(env, a) : 0;
+    if (n <= 0 || (size_t)n >= cap) return 0;
+    (*env)->GetByteArrayRegion(env, a, 0, n, (jbyte *)out);
+    out[n] = 0;
+    return strlen(out) == (size_t)n;   /* no 0 inside */
+}
+
+/* "ok" or "error", APP_PART_SEP, the core's answer */
+static jstring map_answer(JNIEnv *env, int e, const char *msg)
+{
+    char out[220];
+    snprintf(out, sizeof out, "%s%c%s", e == MM_OK ? "ok" : "error", APP_PART_SEP, msg);
+    return jstr(env, out);
+}
+
 /* a 0-terminated copy of a Java byte array (UTF-8) */
 static void bytes_to_c(JNIEnv *env, jbyteArray a, char *out, size_t cap)
 {
@@ -340,28 +361,21 @@ JNIEXPORT void JNICALL FN(nCloseMaps)(JNIEnv *env, jclass cls)
     app_close_maps();
 }
 
-JNIEXPORT jstring JNICALL FN(nOpenMap)(JNIEnv *env, jclass cls, jstring path)
+JNIEXPORT jstring JNICALL FN(nOpenMap)(JNIEnv *env, jclass cls, jbyteArray path)
 {
     (void)cls;
-    const char *p = path ? (*env)->GetStringUTFChars(env, path, NULL) : NULL;
-    if (!p) return NULL;
-    char msg[200], out[220];
-    int e = app_open_map(p, msg, sizeof msg);
-    (*env)->ReleaseStringUTFChars(env, path, p);
-    snprintf(out, sizeof out, "%s|%s", e == MM_OK ? "ok" : "error", msg);
-    return jstr(env, out);
+    char p[4096], msg[200];
+    /* (a path that is none: the core's answer for a file it cannot read) */
+    int e = app_open_map(path_to_c(env, path, p, sizeof p) ? p : "", msg, sizeof msg);
+    return map_answer(env, e, msg);
 }
 
-JNIEXPORT jstring JNICALL FN(nCheckFile)(JNIEnv *env, jclass cls, jstring path)
+JNIEXPORT jstring JNICALL FN(nCheckFile)(JNIEnv *env, jclass cls, jbyteArray path)
 {
     (void)cls;
-    const char *p = path ? (*env)->GetStringUTFChars(env, path, NULL) : NULL;
-    if (!p) return NULL;
-    char msg[200], out[220];
-    int e = app_check_file(p, msg, sizeof msg);
-    (*env)->ReleaseStringUTFChars(env, path, p);
-    snprintf(out, sizeof out, "%s|%s", e == MM_OK ? "ok" : "error", msg);
-    return jstr(env, out);
+    char p[4096], msg[200];
+    int e = app_check_file(path_to_c(env, path, p, sizeof p) ? p : "", msg, sizeof msg);
+    return map_answer(env, e, msg);
 }
 
 JNIEXPORT jboolean JNICALL FN(nDataCentre)(JNIEnv *env, jclass cls, jdoubleArray out)
@@ -510,13 +524,14 @@ JNIEXPORT jobjectArray JNICALL FN(nSuggest)(JNIEnv *env, jclass cls, jbyteArray 
 }
 
 /* every place and street occurrence of the query (or the position typed), nearest first:
- * "what|area" each, and lon, lat, distance in out (3 per match, out.length / 3 at most) */
+ * what, APP_PART_SEP, area each, and lon, lat, distance in out (3 per match, out.length / 3
+ * at most) */
 static app_match g_match[64];
 static char g_mtext[300];
 static const char *match_at(int i, void *u)
 {
     (void)u;
-    snprintf(g_mtext, sizeof g_mtext, "%s|%s", g_match[i].what, g_match[i].area);
+    snprintf(g_mtext, sizeof g_mtext, "%s%c%s", g_match[i].what, APP_PART_SEP, g_match[i].area);
     return g_mtext;
 }
 

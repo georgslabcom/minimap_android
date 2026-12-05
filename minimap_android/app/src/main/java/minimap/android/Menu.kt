@@ -1,6 +1,9 @@
 package minimap.android
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import minimap.android.traffic.TrafficProviders
 import java.util.Locale
 
@@ -22,9 +25,10 @@ interface Screen {
 
 /**
  * The menu: what its pages are and what their lines do. The first page has the voice, the
- * favorites and "Advanced"; every other setting, the maps and "About" are on the page "Advanced" or on a
- * page behind it. A new setting is one line in advancedPage(): a switch, or a line that
- * opens its own page. The card itself and the kinds of lines are MenuCard's; the settings
+ * favorites and "Settings". The page "Settings" has the maps, a page for each area of settings
+ * ("Routing", "Language", "Developer"), the night mode and "About". A new setting is one line
+ * on the page of its area: a switch, or a line that opens its own page; only what fits no
+ * area gets a line in settingsPage(). The card itself and the kinds of lines are MenuCard's; the settings
  * are stored by Settings, and what the native part must know of them is told on the driver
  * thread. The larger pages have their own files (FavoritesPage, MapsPage, TrafficPage).
  */
@@ -32,8 +36,8 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
               private val speech: Speech, store: MapStore, favorites: Favorites) {
     private val card = MenuCard(act)
     private val favorites = FavoritesPage(act, card, favorites, screen) { mainPage() }
-    val maps = MapsPage(act, card, store, screen) { advancedPage() }
-    private val traffic = TrafficPage(act, card, settings) { advancedPage() }
+    val maps = MapsPage(act, card, store, screen, settings) { settingsPage() }
+    private val traffic = TrafficPage(act, card, settings) { routingPage() }
 
     /** the menu button */
     fun show(): Unit = mainPage()
@@ -41,24 +45,31 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
     /** the back key; false = the menu was not open */
     fun back(): Boolean = card.back()
 
-    /** the activity ends */
-    fun close() = maps.close()
-
     private fun mainPage(): Unit = card.page(null, null) {
         switch(R.string.menu_voice, settings.voice) { on ->
             settings.voice = on
             if (!on) speech.stop()
         }
         opens(act.getString(R.string.menu_favorites)) { favorites.show() }
-        opens(act.getString(R.string.menu_advanced)) { advancedPage() }
+        opens(act.getString(R.string.menu_settings)) { settingsPage() }
     }
 
-    private fun advancedPage(): Unit = card.page(act.getString(R.string.menu_advanced), { mainPage() }) {
-        val hasTraffic = TrafficProviders.all.isNotEmpty()  // no service built in: no line for it
+    private fun settingsPage(): Unit = card.page(act.getString(R.string.menu_settings), { mainPage() }) {
         opens(act.getString(R.string.menu_maps)) { maps.show() }
+        opens(act.getString(R.string.menu_routing)) { routingPage() }
+        opens(act.getString(R.string.menu_language)) { languagePage() }
+        opens(act.getString(R.string.menu_developer)) { developerPage() }
+        switch(R.string.menu_night, settings.nightFollowsSystem) { on ->
+            settings.nightFollowsSystem = on
+            act.recreate()                      // MainActivity.attachBaseContext applies it
+        }
+        opens(act.getString(R.string.menu_about)) { aboutPage() }
+    }
+
+    /** what decides which roads a route takes: the traffic, and two kinds of roads */
+    private fun routingPage(): Unit = card.page(act.getString(R.string.menu_routing), { settingsPage() }) {
+        val hasTraffic = TrafficProviders.all.isNotEmpty()  // no service built in: no line for it
         if (hasTraffic) opens(act.getString(R.string.menu_traffic)) { traffic.show() }
-        opens(act.getString(R.string.menu_map_language, act.getString(mapLanguageTitle()))) { mapLanguagePage() }
-        opens(act.getString(R.string.menu_voice_boost, boostTitle(settings.voiceBoostDb))) { voiceBoostPage() }
         if (hasTraffic) switch(R.string.menu_jam_areas, settings.jamAreas) { on ->
             settings.jamAreas = on
             Driver.post { Native.nSetJamAreas(on) }
@@ -69,16 +80,21 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
             Driver.post { Native.nSetUseRestricted(on) }
             screen.notice(act.getString(if (on) R.string.restricted_on else R.string.restricted_off))
         }
-        switch(R.string.menu_night, settings.nightFollowsSystem) { on ->
-            settings.nightFollowsSystem = on
-            act.recreate()                      // MainActivity.attachBaseContext applies it
-        }
+    }
+
+    /** the voice: the language of the roads' names, and how loud it is */
+    private fun languagePage(): Unit = card.page(act.getString(R.string.menu_language), { settingsPage() }) {
+        opens(act.getString(R.string.menu_map_language, act.getString(mapLanguageTitle()))) { mapLanguagePage() }
+        opens(act.getString(R.string.menu_voice_boost, boostTitle(settings.voiceBoostDb))) { voiceBoostPage() }
+    }
+
+    /** for the developer: the figures on the map, and the size of the tile cache */
+    private fun developerPage(): Unit = card.page(act.getString(R.string.menu_developer), { settingsPage() }) {
         switch(R.string.menu_stats, settings.stats) { on ->
             settings.stats = on
             screen.statsSwitched()
         }
         opens(String.format(Locale.US, act.getString(R.string.menu_cache), settings.cacheKb)) { cachePage() }
-        opens(act.getString(R.string.menu_about)) { aboutPage() }
     }
 
     /** the name of the setting chosen: a language, or "as the map's country" */
@@ -86,7 +102,7 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
         MAP_LANGUAGES.firstOrNull { it.tag == settings.mapLanguage }?.title ?: R.string.language_auto
 
     /** the language the roads' names and numbers are spoken in, from the next announcement on */
-    private fun mapLanguagePage(): Unit = card.page(act.getString(R.string.map_language_page), { advancedPage() }) {
+    private fun mapLanguagePage(): Unit = card.page(act.getString(R.string.map_language_page), { languagePage() }) {
         note(act.getString(R.string.map_language_title))
         val pick = { tag: String ->
             settings.mapLanguage = tag
@@ -97,12 +113,12 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
         note(act.getString(R.string.language_auto_note))
     }
 
-    /** the size of the tile cache: with a new one the native part gives up the route */
+    /** the loudness as the menu names it */
     private fun boostTitle(db: Int) =
         if (db == 0) act.getString(R.string.voice_boost_none)
         else String.format(Locale.US, act.getString(R.string.voice_boost_db), db)
 
-    private fun voiceBoostPage(): Unit = card.page(act.getString(R.string.voice_boost_page), { advancedPage() }) {
+    private fun voiceBoostPage(): Unit = card.page(act.getString(R.string.voice_boost_page), { languagePage() }) {
         for (db in Settings.VOICE_BOOST_DB) choice(boostTitle(db), db == settings.voiceBoostDb) {
             settings.voiceBoostDb = db
             voiceBoostPage()
@@ -110,7 +126,8 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
         note(act.getString(R.string.voice_boost_note))
     }
 
-    private fun cachePage(): Unit = card.page(act.getString(R.string.cache_page), { advancedPage() }) {
+    /** the size of the tile cache: with a new one the native part gives up the route */
+    private fun cachePage(): Unit = card.page(act.getString(R.string.cache_page), { developerPage() }) {
         note(act.getString(R.string.cache_title))
         for (kb in Settings.CACHE_KB)
             choice(String.format(Locale.US, act.getString(R.string.cache_kib), kb), kb == settings.cacheKb) {
@@ -127,8 +144,17 @@ class AppMenu(private val act: Activity, private val screen: Screen, private val
             }
     }
 
-    private fun aboutPage(): Unit = card.page(act.getString(R.string.menu_about), { advancedPage() }) {
+    private fun aboutPage(): Unit = card.page(act.getString(R.string.menu_about), { settingsPage() }) {
         val app = act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: ""
         note(act.getString(R.string.about_text, app, Native.DRIVER_VERSION))
+        // the sources on the web: shown by whatever the phone opens web addresses with
+        val url = act.getString(R.string.about_source_url)
+        action(act.getString(R.string.about_source), detail = url) {
+            try {
+                act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (e: ActivityNotFoundException) {
+                screen.notice(act.getString(R.string.about_no_browser))
+            }
+        }
     }
 }

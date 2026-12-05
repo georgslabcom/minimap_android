@@ -7,6 +7,7 @@ set(CMAKE_C_STANDARD 99)
 if(NOT MINIMAP_C_DIR OR NOT EXISTS "${MINIMAP_C_DIR}/minimap.h")
   message(FATAL_ERROR "MINIMAP_C_DIR must point to minimap/c (got '${MINIMAP_C_DIR}')")
 endif()
+include(driver_version.cmake)   # stops with a driver of another version than the app's
 
 # the driver as its own CMakeLists builds it, with navigation, always optimized: the
 # renderer and the route search are far slower at -O0

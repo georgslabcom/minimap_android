@@ -70,15 +70,19 @@ void app_stats(char L[APP_STAT_LINES][APP_STAT_LEN])
         snprintf(L[4], APP_STAT_LEN, "drive: %s", S.route.n ? "no fix on the route yet" : "no route");
 
     /* 6: traffic: the events found on the roads, of those given, and what is on the route ahead */
-    char ahead[96] = "nothing";
+    char ahead[64] = "nothing";
     if (S.have_ahead) {
-        char c[40] = "", j[48] = "";
+        char c[24] = "", j[40] = "";
         if (S.ahead.closed_m >= 0.0f) snprintf(c, sizeof c, "closed in %.1f km", S.ahead.closed_m / 1000.0);
         if (S.ahead.slow_m >= 0.0f)
             snprintf(j, sizeof j, "%sjam in %.1f km, +%.0f min", c[0] ? ", " : "", S.ahead.slow_m / 1000.0,
                      S.ahead.delay_s / 60.0);
         if (c[0] || j[0]) snprintf(ahead, sizeof ahead, "%s%s", c, j);
     }
-    snprintf(L[5], APP_STAT_LEN, "traffic: %d of %d events on roads | ahead: %s%s", S.n_tev,
-             S.n_tev + S.n_unmatched + S.n_far, ahead, S.offer ? " | NEW ROUTE OFFERED" : "");
+    /* the km of lines looked for on the roads, and the lines beyond APP_TRAFFIC_TOTAL_M of them */
+    char over[24] = "";
+    if (S.n_over) snprintf(over, sizeof over, ", %d LEFT OUT", S.n_over);
+    snprintf(L[5], APP_STAT_LEN, "traffic: %d of %d on roads, %d km%s | ahead: %s%s", S.n_tev,
+             S.n_tev + S.n_unmatched + S.n_far + S.n_over, (int)(S.traffic_m / 1000.0f), over, ahead,
+             S.offer ? " | NEW ROUTE OFFERED" : "");
 }

@@ -34,11 +34,12 @@ object TrafficFeed {
     private const val TICK_MS = 60_000L
     private const val MAX_CALLS_PER_ROUND = 2
     const val MAX_CALLS_PER_DAY = 100
-    private const val KEEP_MS = 45 * 60_000L      // events not confirmed for this long are dropped
+    private const val KEEP_MS = 30 * 60_000L      // events not confirmed for this long are dropped: longer
+                                                  // than every interval, so that a refresh comes first
     private const val PAUSE_MS = 30 * 60_000L     // after "too many requests"
     private const val RETRY_MS = 5 * 60_000L      // after a network error
     private const val MOVING_MS = 2f              // GPS speed from which the vehicle drives, m/s
-    val INTERVALS_MIN = intArrayOf(10, 20, 30)
+    val INTERVALS_MIN = intArrayOf(10, 20)
     const val INTERVAL_DEFAULT = 10
 
     interface Listener {
@@ -84,7 +85,7 @@ object TrafficFeed {
         val pr = TrafficProviders.byId(s.trafficProvider)
         provider = pr
         key = if (pr == null) "" else s.trafficKey(pr.id)
-        intervalMs = s.trafficMinutes.coerceIn(5, 120) * 60_000L
+        intervalMs = s.trafficMinutes * 60_000L
         handler.post { lastNotice = ""; if (key != refusedKey) refusedKey = null }
     }
 
@@ -118,13 +119,15 @@ object TrafficFeed {
         }
     }
 
-    /** A mistake in the traffic code must not end the app: it pauses traffic and says so. */
+    /** A mistake in the traffic code must not end the app, nor an answer that needs more
+     *  memory or a deeper stack than there is: it pauses traffic and says so. */
     private fun round(cells: IntArray, n: Int, gen: Long, moving: Boolean) {
         try {
             roundUnsafe(cells, n, gen, moving)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             pausedUntil = System.currentTimeMillis() + RETRY_MS
-            failed(R.string.traffic_internal_error, "${e.javaClass.simpleName}: ${e.message}")
+            // its kind only: a message could hold what was sent, the key among it
+            failed(R.string.traffic_internal_error, e.javaClass.simpleName)
         }
     }
 

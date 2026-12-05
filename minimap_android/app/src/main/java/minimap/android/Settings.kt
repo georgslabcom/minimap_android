@@ -1,5 +1,6 @@
 package minimap.android
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import minimap.android.traffic.TrafficFeed
@@ -9,9 +10,13 @@ import kotlin.reflect.KProperty
  * What the app remembers between runs (SharedPreferences "minimap"). Every key is named here
  * and nowhere else. A setting is stored when it is set; the view and the route's ends, which
  * change all the time, are stored when the app leaves the foreground (saveView, saveEnds).
+ *
+ * The keys of the traffic services have preferences of their own ("minimap_keys"), which a
+ * copy of the app's data to another device leaves out (res/xml/data_extraction_rules.xml).
  */
 class Settings(ctx: Context) {
     private val p: SharedPreferences = ctx.getSharedPreferences("minimap", Context.MODE_PRIVATE)
+    private val keys: SharedPreferences = ctx.getSharedPreferences("minimap_keys", Context.MODE_PRIVATE)
 
     private inner class Flag(val key: String, val default: Boolean) {
         operator fun getValue(t: Any?, pr: KProperty<*>): Boolean = p.getBoolean(key, default)
@@ -45,6 +50,16 @@ class Settings(ctx: Context) {
     var cacheKb: Int
         get() = p.getInt("cacheKb", CACHE_DEFAULT).let { if (it in CACHE_KB) it else CACHE_DEFAULT }
         set(v) = p.edit().putInt("cacheKb", v).apply()
+
+    // ---------------------------------------------------------------- the start
+    /** Set before the maps are opened, cleared when the first frame after that is shown.
+     *  Still set at the next start: that start did not get so far (a map that the native
+     *  part cannot take), and the maps are held back instead of opened again (MainActivity).
+     *  Written at once, not later: the process may end with the next call. */
+    var starting: Boolean
+        get() = p.getBoolean("starting", false)
+        @SuppressLint("ApplySharedPref")
+        set(v) { p.edit().putBoolean("starting", v).commit() }
 
     // ---------------------------------------------------------------- the last view
     val hasView get() = p.contains("lon")
@@ -81,14 +96,30 @@ class Settings(ctx: Context) {
     var trafficProvider: String?
         get() = p.getString("trafficProvider", null)
         set(v) = p.edit().putString("trafficProvider", v).apply()
-    /** minutes between two updates while driving */
+    /** minutes between two updates while driving: one of TrafficFeed.INTERVALS_MIN (a stored
+     *  one that is no longer offered: the longest) */
     var trafficMinutes: Int
         get() = p.getInt("trafficMin", TrafficFeed.INTERVAL_DEFAULT)
+            .let { if (it in TrafficFeed.INTERVALS_MIN) it else TrafficFeed.INTERVALS_MIN.last() }
         set(v) = p.edit().putInt("trafficMin", v).apply()
 
-    /** the API key of a service, "" = none */
-    fun trafficKey(provider: String): String = p.getString("trafficKey_$provider", "")?.trim() ?: ""
-    fun setTrafficKey(provider: String, key: String) = p.edit().putString("trafficKey_$provider", key.trim()).apply()
+    /** the API key of a service, "" = none. (A key stored by an earlier version, with the
+     *  other settings, moves to the keys' own preferences when it is first asked for.) */
+    fun trafficKey(provider: String): String {
+        val name = "trafficKey_$provider"
+        p.getString(name, null)?.let { old ->
+            if (!keys.contains(name)) keys.edit().putString(name, cleanKey(old)).apply()
+            p.edit().remove(name).apply()
+        }
+        return keys.getString(name, "") ?: ""
+    }
+
+    fun setTrafficKey(provider: String, key: String) =
+        keys.edit().putString("trafficKey_$provider", cleanKey(key)).apply()
+
+    /** a key as it is stored and sent: without blanks around it and without control
+     *  characters, which a request's header does not take */
+    private fun cleanKey(key: String) = key.filter { it >= ' ' && it != '\u007f' }.trim()
 
     /** the requests to the traffic service on a day ("2026-12-02") */
     fun trafficCalls(day: String): Int = if (p.getString("trafficDay", "") == day) p.getInt("trafficCalls", 0) else 0

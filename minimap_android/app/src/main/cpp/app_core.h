@@ -3,8 +3,9 @@
  * One state, one thread: every function here must be called from the same thread (the
  * driver thread of the app), because the driver has no locking. The JNI glue
  * (jni_bridge.c) and the host test (tests/host) are its two users.
- * Numbers from outside are checked here, not by the callers: a position that is not two
- * finite numbers is no position (no fix, no end of a route, no line of a traffic event).
+ * Numbers from outside are checked here, not by the callers: a position that is not a
+ * longitude and a latitude of the map's world (APP_LAT_MAX) is no position (no fix, no end
+ * of a route, no line of a traffic event, no view).
  *
  *  - map files are memory-mapped and opened with mm_open (io.base), like flash on a device
  *  - one tile cache holds the tiles, the route search's work memory and the route
@@ -31,6 +32,14 @@
 #define APP_E_NOFIX (-101)     /* the route starts at the GPS position, and there is no fix yet */
 #define APP_E_NOENDS (-102)    /* start or goal missing */
 
+/* Between the parts of an answer that is one text (a map's region and what it holds; a match
+ * and its area). No text has it inside: the core's own texts do not, and of what a map
+ * file says (names, the region) every byte below 0x20 is shown as a blank. */
+#define APP_PART_SEP 0x1f
+
+/* a latitude beyond this is no position for the core (the map's projection ends at 85.0511) */
+#define APP_LAT_MAX 85.06
+
 /* app_fix() result bits */
 #define APP_FIX_REROUTED 1     /* the route was left: a new route was searched from the fix */
 #define APP_FIX_ROUTED 2       /* the first fix arrived and the route from it was searched */
@@ -46,7 +55,7 @@
 #define APP_NEAR_TOWN 50.0f
 
 /* below this GPS speed the direction of travel is not trusted (app_heading) */
-#define APP_SLOW_MS 2.0f
+#define APP_SLOW_MS 3.0f
 
 typedef struct {
     /* maps */
@@ -71,6 +80,7 @@ typedef struct {
     mm_route route;
     int route_err, route_tried;
     double route_ms;
+    double route_max_ms;               /* 0 = APP_ROUTE_MAX_MS; another time is the host test's */
 
     /* GPS */
     int have_fix;
@@ -112,6 +122,8 @@ typedef struct {
     int n_tev, n_tedge;                /* events found on the roads, and their segments */
     int n_unmatched;                   /* not found on the roads */
     int n_far;                         /* further than APP_TRAFFIC_NEAR_M from the route */
+    int n_over;                        /* left out: beyond APP_TRAFFIC_TOTAL_M of lines */
+    float traffic_m;                   /* length of the lines that were looked for on the roads */
     int n_shown;                       /* drawn: on the route, or a route was moved away from them */
     int jam_areas;                     /* smaller roads around jams too, not only closures */
     uint32_t traffic_gen;              /* grows when the events on the roads change */
@@ -149,7 +161,10 @@ int app_init(uint32_t cache_kb);
 void app_close_maps(void);
 int app_open_map(const char *path, char *msg, size_t cap);
 int app_check_file(const char *path, char *msg, size_t cap);
-/* where the first map has its data (the view to start with) */
+/* where the first map has its data (the view to start with): the tile nearest to the centre
+ * of its data; of a grid with more than APP_CENTRE_CELLS cells the middle, without a walk
+ * over it (Germany as one map has 66,000 cells) */
+#define APP_CENTRE_CELLS (1u << 22)
 int app_data_centre(double *lon, double *lat);
 
 /* draw the maps and the route; casing and no_labels as in mm_draw. MM_E_LIMIT for a view that
@@ -165,6 +180,10 @@ int app_render(const mm_view *v, uint8_t casing, uint8_t no_labels, const app_si
 
 /* route ends: start (or the GPS fix with from_fix) and goal */
 void app_set_ends(int have_start, double lon0, double lat0, int from_fix, int have_goal, double lon1, double lat1);
+/* A search that takes longer than this is given up (MM_E_STOPPED, no route): the driver's
+ * one thread draws no map and takes no position while it searches. Searches over all of
+ * Germany take well under a second on a PC. */
+#define APP_ROUTE_MAX_MS 60000.0
 int app_route(void);
 void app_route_clear(void);
 
@@ -235,6 +254,10 @@ void app_nav_text(char *instr, size_t icap, char *dist, size_t dcap, char *road,
 #define APP_CLASS_JAM 25               /* and of a jam */
 #define APP_MATCH_PART 0.6f            /* an event is used if this part of its line lies on roads */
 #define APP_TRAFFIC_NEAR_M 20000.0f    /* only events this close to the route are put on the roads */
+#define APP_TRAFFIC_TOTAL_M 1000000.0f /* and of those, lines of this length together: the work
+                                        * follows their length, whether a line finds roads or
+                                        * not (about 3 ms per km on a PC), and the lines come
+                                        * from a service. Real traffic stays far below */
 #define APP_JAM_REROUTE_S 600.0f       /* a new route is offered when jams ahead add more than this */
 #define APP_REROUTE_WAIT_MS 10000      /* the offer stands this long (cancel), then the search runs */
 #define APP_TRAFFIC_AUTO 3             /* searches for traffic before the drive, per route asked for */
@@ -254,8 +277,9 @@ typedef struct {
  * (mm_nav_match_line; the line reversed if that fits better) for the route search and the
  * look ahead: far ones would only cost time and room. Without a route none are. So the
  * events are to be given again when the route changes. Events that do not fit are left out,
- * the last first, and so are lines with a position that is not a number. Returns how many
- * are stored.
+ * the last first, and so are lines with a position that is not a number. A line that is
+ * longer than what is left of APP_TRAFFIC_TOTAL_M is stored but not put on the roads
+ * (app_state.n_over counts them). Returns how many are stored.
  * The map shows only some of them: those on the route (one of their road segments driven
  * in its direction), and those a route was moved away from (a new route for traffic, while
  * driving or before), until new ends are set or the route is cleared. Without a route

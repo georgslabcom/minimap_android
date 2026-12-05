@@ -93,9 +93,13 @@ class MenuCard(private val act: Activity) {
     }
 
     /** a page for work that must end first (an import): no way back, no closing, until
-     *  another page is shown */
-    fun busy(title: String, text: String) {
-        page(title, null) { note(text) }
+     *  another page is shown. With giveUp it has one line, named giveUpText, that ends the
+     *  waiting: work that depends on another app must not lock the menu for good. */
+    fun busy(title: String, text: String, giveUpText: String? = null, giveUp: (() -> Unit)? = null) {
+        page(title, null) {
+            note(text)
+            if (giveUpText != null && giveUp != null) action(giveUpText, run = giveUp)
+        }
         locked = true
     }
 
@@ -112,10 +116,7 @@ class MenuCard(private val act: Activity) {
     /** leads to another page; detail: a second, smaller line under the text */
     fun opens(text: String, detail: String? = null, open: () -> Unit) {
         row(R.layout.menu_row).apply {
-            this.text = if (detail == null) text else SpannableString("$text\n$detail").apply {
-                setSpan(RelativeSizeSpan(0.85f), text.length + 1, length, 0)
-                setSpan(ForegroundColorSpan(act.getColor(R.color.on_surface_variant)), text.length + 1, length, 0)
-            }
+            this.text = withDetail(text, detail)
             setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_chevron, 0)
             setOnClickListener { open() }
         }
@@ -133,10 +134,11 @@ class MenuCard(private val act: Activity) {
         }
     }
 
-    /** does something; warn: something that cannot be undone, in the colour of an error */
-    fun action(text: String, warn: Boolean = false, run: () -> Unit) {
+    /** does something; warn: something that cannot be undone, in the colour of an error;
+     *  detail: a second, smaller line under the text */
+    fun action(text: String, warn: Boolean = false, detail: String? = null, run: () -> Unit) {
         row(R.layout.menu_row).apply {
-            this.text = text
+            this.text = withDetail(text, detail)
             if (warn) setTextColor(act.getColor(R.color.error))
             setOnClickListener { run() }
         }
@@ -157,6 +159,12 @@ class MenuCard(private val act: Activity) {
                 if (isAttachedToWindow && requestFocus())
                     (act.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(this, 0)
             }
+        }
+
+    private fun withDetail(text: String, detail: String?): CharSequence =
+        if (detail == null) text else SpannableString("$text\n$detail").apply {
+            setSpan(RelativeSizeSpan(0.85f), text.length + 1, length, 0)
+            setSpan(ForegroundColorSpan(act.getColor(R.color.on_surface_variant)), text.length + 1, length, 0)
         }
 
     private fun row(layout: Int): TextView =

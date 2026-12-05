@@ -64,21 +64,35 @@ object Driver {
     private val handler = Handler(thread.looper)
     private val main = Handler(Looper.getMainLooper())
 
-    /** runs work on the driver thread, then done with its result on the main thread */
-    fun <T> call(work: () -> T, done: (T) -> Unit) {
+    /** Called on the main thread when work on this thread failed on the Kotlin side (no
+     *  memory for a frame, a mistake in the code), unless the work has its own 'failed'. The
+     *  thread goes on with its next work: one failure must not end the app, which would
+     *  fail the same way at its next start. (A crash of the native part cannot be caught:
+     *  for that the start has its marker, Settings.starting.) */
+    @Volatile var onFailure: ((Throwable) -> Unit)? = null
+
+    private fun report(t: Throwable, tell: ((Throwable) -> Unit)? = null) {
+        main.post { (tell ?: onFailure)?.invoke(t) }
+    }
+
+    /** runs work on the driver thread, then done with its result on the main thread; if the
+     *  work fails, failed (or onFailure) instead */
+    fun <T> call(work: () -> T, failed: ((Throwable) -> Unit)? = null, done: (T) -> Unit) {
         handler.post {
-            val r = work()
+            val r = try { work() } catch (t: Throwable) { report(t, failed); return@post }
             main.post { done(r) }
         }
     }
 
     fun post(work: () -> Unit) {
-        handler.post(work)
+        handler.post { try { work() } catch (t: Throwable) { report(t) } }
     }
 
     // ---------------------------------------------------------------- frames
     // Three frames: one shown, one being filled, one in between. The UI gives a frame back
-    // when it shows the next one.
+    // when it shows the next one. The thread never waits for one: if all are out (a screen
+    // that keeps its frame while another one is built), it takes a new one, and a frame
+    // given back to a full pool is dropped.
     private val pool = ArrayBlockingQueue<Frame>(3).apply { repeat(3) { add(Frame()) } }
     private val pending = AtomicReference<RenderRequest?>(null)
     private val scheduled = AtomicBoolean(false)
@@ -96,8 +110,8 @@ object Driver {
         if (!scheduled.getAndSet(true)) handler.post {
             scheduled.set(false)
             val req = pending.getAndSet(null) ?: return@post
-            val f = pool.take()
-            f.render(req, measurer)
+            val f = pool.poll() ?: Frame()
+            try { f.render(req, measurer) } catch (t: Throwable) { release(f); report(t); return@post }
             main.post {
                 val cb = onFrame
                 if (cb != null) cb(f) else release(f)

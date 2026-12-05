@@ -7,7 +7,7 @@ import minimap.android.traffic.TrafficProviders
 import java.util.Locale
 
 /**
- * Menu → Advanced → Traffic: on or off, the service (if there is more than one), its API key,
+ * Menu → Settings → Routing → Traffic: on or off, the service (if there is more than one), its API key,
  * how often. Every change acts at once; a key that was typed is stored when the page is left.
  */
 class TrafficPage(private val act: Activity, private val card: MenuCard, private val settings: Settings,

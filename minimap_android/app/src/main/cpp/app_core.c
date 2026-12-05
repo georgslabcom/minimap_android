@@ -39,9 +39,13 @@ double core_unit_m(int bits, double lat)
 }
 
 /* Numbers from outside (GPS, the traffic service, typed text, the screen) are checked where
- * they come in: a position must be two finite numbers. The driver puts positions beyond the
- * projection on its edge, but "not a number" must not reach it. */
-int core_is_pos(double lon, double lat) { return isfinite(lon) && isfinite(lat); }
+ * they come in: a position is a longitude and a latitude on the map's world (the projection
+ * ends at 85.05 degrees). The comparisons are false for "not a number" too. Nothing else
+ * reaches the driver, which takes its scale from the latitude. */
+int core_is_pos(double lon, double lat)
+{
+    return lon >= -180.0 && lon <= 180.0 && lat >= -APP_LAT_MAX && lat <= APP_LAT_MAX;
+}
 
 double core_now_ms(void)
 {
@@ -102,14 +106,18 @@ static const char *base_name(const char *path)
     return s ? s + 1 : path;
 }
 
-/* the answer for a map that is one: "region|routing places addresses", the region with the
- * map's country if the file says it ("hamburg, DE") */
+/* the answer for a map that is one: the region, APP_PART_SEP, "routing places addresses"; the
+ * region with the map's country if the file says it ("hamburg, DE"). The region is free
+ * text of the file: cleaned like a name. */
 static void describe_map(const mm_map *m, char *msg, size_t cap)
 {
     const char *has[3] = {(m->h.flags & MM_FLAG_JUNCTIONS) ? text(TXT_MAP_ROUTING) : "",
                           mm_has_places(m) ? text(TXT_MAP_PLACES) : "",
                           mm_has_addresses(m) ? text(TXT_MAP_ADDRESSES) : ""};
-    int w = snprintf(msg, cap, "%s%s%s|", m->region_id, m->country[0] ? ", " : "", m->country), any = 0;
+    char region[sizeof m->region_id];
+    snprintf(region, sizeof region, "%s", m->region_id);
+    core_clean_name(region);
+    int w = snprintf(msg, cap, "%s%s%s%c", region, m->country[0] ? ", " : "", m->country, APP_PART_SEP), any = 0;
     for (int i = 0; i < 3 && w >= 0 && (size_t)w < cap; i++)
         if (has[i][0]) {
             w += snprintf(msg + w, cap - (size_t)w, "%s%s", any ? " " : "", has[i]);
@@ -198,7 +206,10 @@ int app_data_centre(double *lon, double *lat)
     const mm_header *h = &m0->h;
     double sx = 0, sy = 0, sw = 0, best = -1;
     int32_t bx = (int32_t)(h->tile_x0 + h->tiles_w / 2u), by = (int32_t)(h->tile_y0 + h->tiles_h / 2u);
-    for (int pass = 0; pass < 2; pass++)
+    /* a grid too large to walk (the header's word, bounded only by the file's length): the
+     * middle of the grid */
+    int passes = (uint64_t)h->tiles_w * h->tiles_h <= APP_CENTRE_CELLS ? 2 : 0;
+    for (int pass = 0; pass < passes; pass++)
         for (int32_t ty = (int32_t)h->tile_y0; ty < (int32_t)(h->tile_y0 + h->tiles_h); ty++)
             for (int32_t tx = (int32_t)h->tile_x0; tx < (int32_t)(h->tile_x0 + h->tiles_w); tx++) {
                 uint32_t off, size;
@@ -208,7 +219,7 @@ int app_data_centre(double *lon, double *lat)
                     sx += (double)size * tx;
                     sy += (double)size * ty;
                     sw += size;
-                } else {
+                } else if (sw > 0) {
                     double dx = tx - sx / sw, dy = ty - sy / sw, d2 = dx * dx + dy * dy;
                     if (best < 0 || d2 < best) { best = d2; bx = tx; by = ty; }
                 }
@@ -303,12 +314,21 @@ void app_route_clear(void)
     route_drop();
 }
 
+/* asked by the driver again and again during a search: not 0 = give it up */
+static int route_too_long(void *user)
+{
+    return core_now_ms() > *(const double *)user;
+}
+
 int app_route(void)
 {
     double t0 = core_now_ms();
+    double until = t0 + (S.route_max_ms > 0.0 ? S.route_max_ms : APP_ROUTE_MAX_MS);
     int e = MM_OK;
     mm_route_opts ro = S.ropt;
     ro.area_pct = S.jam_areas ? 0 : 1;        /* smaller roads around closures, or jams too */
+    ro.yield = route_too_long;                /* MM_E_STOPPED: no route, the cache whole again */
+    ro.yield_user = &until;
     mm_nav_pos from;
     S.have_prog = 0;
     if (!S.n_maps) e = APP_E_NOMAP;
@@ -411,8 +431,8 @@ void app_fix_clear(void)
 
 void core_clean_name(char *s)
 {
-    for (; *s; s++)
-        if (*s == 0x1f) *s = ' ';      /* name and reference number */
+    for (; *s; s++)                    /* (0x1f: between name and reference number) */
+        if ((unsigned char)*s < 0x20 || *s == 0x7f) *s = ' ';
 }
 
 void app_pos_name(char *out, size_t cap)

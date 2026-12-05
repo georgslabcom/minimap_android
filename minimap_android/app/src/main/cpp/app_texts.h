@@ -27,6 +27,7 @@
     T(ERR_LIMIT, "a limit or the cache is too small") \
     T(ERR_NOROAD, "no road near start or goal") \
     T(ERR_NOROUTE, "start and goal are not connected") \
+    T(ERR_STOPPED, "the search took too long") \
     T(ERR_NOMAP, "no map loaded") \
     T(ERR_NOFIX, "waiting for a GPS fix") \
     T(ERR_NOENDS, "start or goal missing") \

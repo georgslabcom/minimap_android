@@ -32,11 +32,13 @@ extern app_state S;
 /* metres per unit of a grid of 2^bits units around the world, at a latitude: file units with
  * a map's coord_bits, world units with 32 */
 double core_unit_m(int bits, double lat);
-/* a position from outside is one: two finite numbers */
+/* a position from outside is one: a longitude, and a latitude up to APP_LAT_MAX */
 int core_is_pos(double lon, double lat);
 double core_now_ms(void);
 float core_metres(double lon0, double lat0, double lon1, double lat1);
-/* a road's name as the driver gives it: the mark between name and reference number as a blank */
+/* A text of a map file (a name, the region) for showing: every control byte as a blank, the
+ * mark between a road's name and its reference number among them. The file says what it
+ * likes; a line break or APP_PART_SEP from it must not reach a list or an answer. */
 void core_clean_name(char *s);
 /* the fix on the present route (app_state.prog) */
 void core_follow_route(const mm_nav_fix *f);

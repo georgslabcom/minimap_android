@@ -31,8 +31,8 @@
     <string name="nav_left_on">%1$.1f km · %2$.0f min left · on %3$s</string>
     <string name="nav_left_route">Left the route (%1$.0f m)</string>
     <string name="nav_not_on_route">Not on the route yet (%1$.0f m away)</string>
-    <string name="gps_no_permission">GPS: no permission for the location</string>
-    <string name="gps_waiting">GPS: waiting for a fix…</string>
+    <string name="gps_no_permission">GPS: no location permission</string>
+    <string name="gps_waiting">GPS: waiting for location</string>
     <!-- %1$s: the road of the position -->
     <string name="gps_on_road">GPS: %1$s</string>
     <string name="gps_no_road">GPS: no road near the position</string>
@@ -48,20 +48,20 @@
     <string name="dist_km">%1$.0f km</string>
     <string name="searching">Searching…</string>
     <string name="waiting_for_fix">Waiting for a GPS fix…</string>
-    <string name="route_uses_restricted">The route uses roads without through traffic</string>
+    <string name="route_uses_restricted">The route uses closed roads</string>
     <!-- %1$s: the reason, from the app core -->
     <string name="no_route">No route: %1$s</string>
     <string name="route_changed_for_traffic">Route changed for traffic on the way</string>
 
     <!-- start of the app -->
     <string name="no_cache">Not enough memory for the map cache: the map is slow and routes cannot be searched</string>
-    <string name="no_map_yet">No map yet: Menu → Advanced → Maps → Import a .mmap file</string>
+    <string name="no_map_yet">No map yet: Menu → Settings → Maps → Import a .mmap file</string>
 
     <!-- location -->
     <string name="location_off">Location is switched off in the system settings</string>
     <string name="location_no_permission">No permission for the location</string>
     <string name="location_no_gps">This device has no GPS</string>
-    <string name="location_needed">Navigation needs the location permission (Settings → Apps → minimap → Permissions)</string>
+    <string name="location_needed">Navigation needs the location permission (system settings → Apps → minimap → Permissions)</string>
 
     <!-- voice -->
     <string name="tts_not_started">Text to speech could not be started (error %1$d)</string>
@@ -79,31 +79,37 @@
     <!-- the menu: a switch is named after what is on with it; the other lines open a page -->
     <string name="menu_voice">Voice</string>
     <string name="menu_favorites">Favorites</string>
-    <string name="menu_advanced">Advanced</string>
+    <string name="menu_settings">Settings</string>
     <string name="menu_maps">Maps</string>
+    <string name="menu_routing">Routing</string>
+    <string name="menu_language">Language</string>
+    <string name="menu_developer">Developer</string>
     <string name="menu_traffic">Traffic</string>
     <string name="menu_jam_areas">Smaller roads around jams</string>
     <!-- %1$s: the language chosen (language_*) -->
     <string name="menu_map_language">Language of road names (%1$s)</string>
-    <string name="menu_restricted">Use roads without through traffic</string>
+    <string name="menu_restricted">Use roads closed for traffic</string>
     <!-- %1$s: the loudness chosen (voice_boost_none, voice_boost_db) -->
     <string name="menu_voice_boost">Voice loudness (%1$s)</string>
     <string name="menu_cache">Cache size (%1$d KiB)</string>
-    <string name="menu_night">Night mode follows the system</string>
+    <string name="menu_night">Night mode follows system</string>
     <string name="menu_stats">Statistics</string>
     <string name="menu_about">About</string>
-    <string name="jam_areas_on">Detours round jams may use smaller roads (from the next route; needs more memory)</string>
-    <string name="jam_areas_off">Smaller roads only round closed roads (from the next route)</string>
-    <string name="restricted_on">Roads without through traffic: used like any other (from the next route)</string>
-    <string name="restricted_off">Roads without through traffic: only near start and goal (from the next route)</string>
+    <string name="jam_areas_on">Detours round jams may use smaller roads</string>
+    <string name="jam_areas_off">Smaller roads only used around closed roads</string>
+    <string name="restricted_on">Closed Roads used for navigation</string>
+    <string name="restricted_off">Closed roads only near start and destination</string>
     <!-- %1$s: the version of the app, %2$s: the version of the driver -->
     <string name="about_text">App version %1$s\nDriver version %2$s\n\nMap data © OpenStreetMap contributors, ODbL.</string>
+    <string name="about_source">Source code on GitHub</string>
+    <string name="about_source_url" translatable="false">https://github.com/georgslabcom/minimap_android</string>
+    <string name="about_no_browser">No app on this phone opens web addresses</string>
 
     <!-- the language the names and numbers of roads are spoken in; the instructions stay English -->
     <string name="map_language_page">Language of road names</string>
-    <string name="map_language_title">Road names and numbers are spoken in</string>
-    <string name="language_auto">as the map\'s country</string>
-    <string name="language_auto_note">A map file says which country it lies in (Maps shows it after the map\'s name). Its road names are then spoken in German for Germany, Austria and Liechtenstein, in English for every other country and for a map that does not say.</string>
+    <string name="map_language_title">Language used for road names:</string>
+    <string name="language_auto">Defined by current country (Default)</string>
+    <string name="language_auto_note">By default the current location defines which language is used for voice output.</string>
     <string name="language_en">English</string>
     <string name="language_de">German</string>
     <!-- %1$s: a language (language_*) -->
@@ -130,7 +136,7 @@
     <string name="voice_boost_none">normal</string>
     <!-- %1$d: decibels -->
     <string name="voice_boost_db">+%1$d dB</string>
-    <string name="voice_boost_note">Makes the announcements louder than the text-to-speech engine delivers them; the loudest parts are held back so that they do not crackle. Leave the engine\'s own volume setting at normal. It applies from the next announcement on.</string>
+    <string name="voice_boost_note">Increases text-to-speech volume.</string>
     <string name="voice_no_boost">This phone cannot make the voice louder: it stays at normal</string>
 
     <string name="cache_page">Cache size</string>
@@ -140,6 +146,10 @@
 
     <!-- maps: the list, a map with its line to delete it, import ("…": the system's file chooser opens) -->
     <string name="maps_title">Maps (%1$d)</string>
+    <string name="maps_held_back">The last start did not finish, so the maps were not opened. Delete the map that was imported last, or open them again.</string>
+    <string name="maps_open">Open the maps</string>
+    <string name="map_not_opened">not opened</string>
+    <string name="driver_failed">Internal error (%1$s)</string>
     <string name="maps_none">No maps yet. Import .mmap files made by the minimap encoder.</string>
     <string name="map_size_mb">%1$.1f MB</string>
     <string name="maps_import">Import…</string>
@@ -155,6 +165,9 @@
     <string name="import_replaced">%1$s: replaced</string>
     <string name="import_not_imported">%1$s: not imported (%2$s)</string>
     <string name="import_not_stored">%1$s: could not be stored</string>
+    <string name="import_too_large">larger than a map can be (4 GB)</string>
+    <string name="import_cancel">Cancel</string>
+    <string name="import_cancelled">Import cancelled</string>
     <string name="import_cannot_open">cannot open the file</string>
     <string name="import_error">error</string>
 
@@ -165,10 +178,10 @@
     <string name="traffic_every">Update while driving every</string>
     <string name="traffic_minutes">%1$d min</string>
     <!-- %1$d: the most requests a day, %2$d: those of today -->
-    <string name="traffic_asked">Asked for: the next 100 km of the route, in as few requests as possible, at most %1$d a day. Requests today: %2$d.</string>
+    <string name="traffic_asked">Max API requests/day: %1$d. API requests today: %2$d.</string>
 
     <!-- traffic: notices. %1$s the name of the service, %2$s what it said about it (may be empty) -->
-    <string name="traffic_need_key">Traffic: enter a %1$s API key in Menu → Advanced → Traffic</string>
+    <string name="traffic_need_key">Traffic: enter a %1$s API key in Menu → Settings → Routing → Traffic</string>
     <!-- the limit is 100: never one request -->
     <string name="traffic_daily_limit" tools:ignore="PluralsCandidate">Traffic: the daily limit of %1$d requests is reached</string>
     <string name="traffic_internal_error">Traffic: internal error (%1$s)</string>

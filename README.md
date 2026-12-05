@@ -12,8 +12,8 @@ submodule that refers to the [minimap](https://github.com/georgslabcom/minimap) 
 
 | | |
 |---|---|
-| Application version | 0.36 |
-| Required driver version | 2026-12-03.8 (the revision the submodule refers to) |
+| Application version | 0.42a |
+| Required driver version | 2026-12-05.9 (the revision the submodule refers to) |
 | Supported Android versions | 8.0 (API level 26) and later |
 | Supported architectures | `arm64-v8a`, `armeabi-v7a`, `x86_64` |
 | Third-party libraries in the application | none |
@@ -160,7 +160,7 @@ encoder is located in `minimap/python/`; its use is described in the
 [minimap documentation](https://github.com/georgslabcom/minimap#readme).
 
 To add maps, copy the `.mmap` files to the device and import them in the application under
-**Menu → Advanced → Maps → Import…**.
+**Menu → Settings → Maps → Import…**.
 
 Map data derived from OpenStreetMap is © OpenStreetMap contributors and is available under
 the [Open Database License](https://www.openstreetmap.org/copyright).
@@ -170,6 +170,7 @@ the [Open Database License](https://www.openstreetmap.org/copyright).
 | Message or symptom | Cause and resolution |
 |---|---|
 | `minimap C driver not found` | The submodule has not been fetched, so `minimap/` is empty. Run `git submodule update --init` in the repository. To use a driver at another location: `./gradlew assembleRelease -PminimapCDir=/path/to/minimap/c` |
+| `The minimap driver in ... is version ..., the app was adapted to ...` | The submodule refers to another driver revision than this version of the application needs (see the table at the top). Run `git submodule update` in the repository to check out the recorded revision. |
 | `SDK location not found` | `local.properties` is missing or contains an incorrect path. See step 2 of [Building](#building). |
 | `NDK not configured` or `CMake '3.22.1' was not found` | A required SDK component is not installed. Repeat the `sdkmanager` command in step 1. |
 | `Unsupported class file major version`, or Gradle fails to start | `JAVA_HOME` does not refer to a JDK 17 installation. |

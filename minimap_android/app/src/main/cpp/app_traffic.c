@@ -88,15 +88,23 @@ static uint8_t jam_pct(const double *ll, int np, int32_t delay_s, float length_m
     return !(pct >= 1.0f) ? 1 : (pct > 99.0f ? 99 : (uint8_t)(pct + 0.5f));
 }
 
-/* The segments of one line, at T_edge[ne] and T_rev[nv]; how many (0 = not on the roads). */
-static int match_line(const double *ll, int np, int closed, int ne, int nv, float *matched)
+/* The segments of one line, at T_edge[ne] and T_rev[nv]; how many (0 = not on the roads).
+ * A line longer than max_m (more than 0) is not looked for: -1, with its length in line_m
+ * as for every line the driver measured (else 0). */
+static int match_line(const double *ll, int np, int closed, int ne, int nv, float max_m, float *matched,
+                      float *line_m)
 {
-    mm_nav_match_opts mo = {0.0f, 0.0f, 0, closed ? 0.0f : 0.5f};   /* a closure: from junction to junction */
-    mm_nav_match res;
+    mm_nav_match_opts mo = {0};
+    mo.min_part = closed ? 0.0f : 0.5f;        /* a closure: from junction to junction */
+    mo.max_m = max_m;
+    mm_nav_match res = {0};
     memset(&T_rev[nv], 0, sizeof T_rev[nv]);
+    *line_m = 0.0f;
     int e = mm_nav_match_line(S.mp, S.n_maps, ll, np, &mo, S.cache.size ? &S.cache : NULL, T_edge + ne,
                               APP_TRAFFIC_EDGES - ne, &T_rev[nv], &res);
     if (e != MM_OK && e != MM_E_LIMIT) return 0;
+    *line_m = res.line_m;
+    if (e == MM_E_LIMIT && res.n == 0 && res.line_m > max_m) return -1;
     int k = res.n < APP_TRAFFIC_EDGES - ne ? res.n : APP_TRAFFIC_EDGES - ne;
     if (k <= 0 || res.matched_m < APP_MATCH_PART * res.line_m) return 0;
     T_rev[nv].n = (uint16_t)k;
@@ -262,7 +270,8 @@ int app_traffic_set(const app_event *in, int n)
     int k = 0, nv = 0, ne = 0;
     uint32_t used = 0;
     uint64_t h = T_HASH0;
-    S.n_unmatched = S.n_far = 0;
+    float room_m = APP_TRAFFIC_TOTAL_M;        /* what the lines to come may still be long */
+    S.n_unmatched = S.n_far = S.n_over = 0;
     near_setup();
     for (int i = 0; i < n; i++) {
         uint32_t np = in[i].n_pts > 0 && in[i].line ? (uint32_t)in[i].n_pts : 0;
@@ -304,16 +313,21 @@ int app_traffic_set(const app_event *in, int n)
             S.n_unmatched++;
             continue;
         }
-        float matched = 0.0f;
-        int m = match_line(ll, (int)np, closed, ne, nv, &matched);
+        float matched = 0.0f, line_m = 0.0f, rline_m;
+        int m = room_m > 0.0f ? match_line(ll, (int)np, closed, ne, nv, room_m, &matched, &line_m) : -1;
+        if (m < 0) {                           /* longer than what is left: a shorter one may still fit */
+            S.n_over++;
+            continue;
+        }
+        room_m -= line_m;                      /* (once: as given and reversed it is one line) */
         if (!m && np <= APP_TRAFFIC_POINTS) {
             for (uint32_t j = 0; j < np; j++) {
                 T_rline[2 * j] = ll[2 * (np - 1 - j)];
                 T_rline[2 * j + 1] = ll[2 * (np - 1 - j) + 1];
             }
-            m = match_line(T_rline, (int)np, closed, ne, nv, &matched);
+            m = match_line(T_rline, (int)np, closed, ne, nv, 0.0f, &matched, &rline_m);
         }
-        if (!m) {
+        if (m <= 0) {
             S.n_unmatched++;
             continue;
         }
@@ -334,6 +348,7 @@ int app_traffic_set(const app_event *in, int n)
     S.traffic_pts = used;
     S.n_tev = nv;
     S.n_tedge = ne;
+    S.traffic_m = APP_TRAFFIC_TOTAL_M - room_m;
     S.ropt.event = nv ? T_rev : NULL;
     S.ropt.edge = nv ? T_edge : NULL;
     S.ropt.n_event = (uint16_t)nv;
